@@ -1,0 +1,140 @@
+/* Collections: card-stock folders with paper showing */
+.marigold {
+  --c: var(--marigold);
+}
+.coral {
+  --c: var(--coral);
+}
+.sage {
+  --c: var(--sage);
+}
+.sky {
+  --c: var(--sky);
+}
+.lilac {
+  --c: var(--lilac);
+}
+.mint {
+  --c: var(--mint);
+}
+.sand {
+  --c: var(--sand);
+}
+.plain {
+  --c: var(--plain);
+}
+.folders {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(158px, 1fr));
+  gap: 20px 14px;
+  margin-top: 16px;
+}
+.folder {
+  --back: color-mix(in oklab, var(--c) 80%, var(--on-folder));
+  position: relative;
+  display: flex;
+  min-height: 142px;
+  padding-top: 26px;
+  color: var(--on-folder);
+}
+.folder::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 46%;
+  height: 24px;
+  border-radius: 9px 9px 0 0;
+  background: var(--back);
+}
+.folder::after {
+  content: '';
+  position: absolute;
+  inset: 11px 0 8px;
+  border-radius: 0 10px 12px 12px;
+  background: var(--back);
+}
+.paper {
+  position: absolute;
+  z-index: 1;
+  left: 9px;
+  right: 9px;
+  top: 17px;
+  height: 40px;
+  border-radius: 4px 4px 0 0;
+  background: var(--paper);
+  transition: transform 0.18s ease-out;
+}
+.paper.two {
+  left: 15px;
+  right: 5px;
+  top: 13px;
+  background: color-mix(in oklab, var(--paper) 84%, var(--on-folder));
+  transform: rotate(0.6deg);
+}
+.front {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 13px 11px;
+  border-radius: 8px 8px 12px 12px;
+  background: var(--c);
+  transform-origin: bottom;
+  transition: transform 0.18s ease-out;
+}
+.front b {
+  font-size: 1.0625rem;
+  line-height: 1.22;
+  font-weight: 680;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.front p {
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.front small {
+  margin-top: auto;
+  color: var(--on-folder);
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+a.folder:hover .paper {
+  transform: translateY(-5px);
+}
+a.folder:active .front {
+  transform: scaleY(0.97);
+}
+.new-folder {
+  min-height: 116px;
+  margin-top: 26px;
+  border-style: dashed;
+  border-color: var(--muted);
+  background: none;
+  color: var(--muted);
+  flex-direction: column;
+  border-radius: 12px;
+  white-space: normal;
+}
+mark {
+  background: var(--on-folder);
+  color: #fff;
+  border-radius: 5px;
+  padding: 1px 6px;
+  font-size: 0.6875rem;
+  font-weight: 650;
+}

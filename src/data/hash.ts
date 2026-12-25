@@ -1,5 +1,8 @@
 const PIECE = 8 * 1024 * 1024
-const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('')
+
+export const hex = (bytes: ArrayBuffer | Uint8Array) =>
+  [...new Uint8Array(bytes)].map((x) => x.toString(16).padStart(2, '0')).join('')
+
 const seen = new WeakMap<Blob, Promise<string>>()
 
 /** A fingerprint of the contents. Works piece by piece, so large files never sit in memory whole. */

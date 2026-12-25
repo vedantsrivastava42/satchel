@@ -63,7 +63,15 @@ async function takeShare(req) {
   const files = form.getAll('files').filter((f) => typeof f !== 'string')
   await Promise.all(
     files.map((f, i) =>
-      cache.put(`/shared/${i}`, new Response(f, { headers: { 'content-type': f.type || 'application/octet-stream', 'x-name': encodeURIComponent(f.name) } })),
+      cache.put(
+        `/shared/${i}`,
+        new Response(f, {
+          headers: {
+            'content-type': f.type || 'application/octet-stream',
+            'x-name': encodeURIComponent(f.name),
+          },
+        }),
+      ),
     ),
   )
   const text = Object.fromEntries(['title', 'text', 'url'].map((k) => [k, String(form.get(k) ?? '')]))
@@ -103,16 +111,22 @@ async function openFile(req, url) {
   }
   // A saved web page may run its own scripts, but walled off from this app's storage.
   // The browser's PDF viewer does not work inside a sandbox and does not need one.
-  if (type !== 'application/pdf') headers['content-security-policy'] = 'sandbox allow-scripts allow-popups allow-forms allow-modals'
+  if (type !== 'application/pdf')
+    headers['content-security-policy'] = 'sandbox allow-scripts allow-popups allow-forms allow-modals'
 
   const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.get('range') ?? '')
   if (range) {
     const start = Number(range[1])
     const end = Math.min(range[2] ? Number(range[2]) : blob.size - 1, blob.size - 1)
-    if (start > end) return new Response(null, { status: 416, headers: { 'content-range': `bytes */${blob.size}` } })
+    if (start > end)
+      return new Response(null, { status: 416, headers: { 'content-range': `bytes */${blob.size}` } })
     return new Response(blob.slice(start, end + 1), {
       status: 206,
-      headers: { ...headers, 'content-range': `bytes ${start}-${end}/${blob.size}`, 'content-length': String(end - start + 1) },
+      headers: {
+        ...headers,
+        'content-range': `bytes ${start}-${end}/${blob.size}`,
+        'content-length': String(end - start + 1),
+      },
     })
   }
   return new Response(blob, { headers: { ...headers, 'content-length': String(blob.size) } })

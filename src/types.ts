@@ -28,8 +28,11 @@ export type Item = {
 }
 
 export type Device = { id: string; name: string; secret: string; pairedAt: number; lastSeen?: number }
+
 export type Self = { id: string; name: string }
+
 export type Outgoing = { key: string; deviceId: string; itemId: string; seq: number }
+
 /** A folder on this computer that a folder here is linked to. `files` remembers what was already seen, by path. */
 export type Source = {
   folderId: string
@@ -39,5 +42,6 @@ export type Source = {
   dirs: Record<string, string>
   checkedAt: number
 }
+
 /** A file that is part way through arriving. Its bytes are in the `chunks` store. */
 export type Partial_ = { id: string; item: Item; path: Item[]; at: number }

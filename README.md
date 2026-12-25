@@ -24,14 +24,18 @@ Keep PDFs, links and notes in proper folders, and send them straight from laptop
 npm install
 npm run dev
 npm run build
+npm run format
 node scripts/icons.mjs   # redraw the icons, needs Chrome
 ```
 
-| File | What it does |
+| Folder | What it holds |
 | --- | --- |
-| `src/db.ts` | Local database and shared state |
-| `src/net.ts` | Pairing, connections and transfers |
-| `src/folders.ts`, `src/hash.ts` | Recognising copies, and linked folders |
-| `src/App.tsx`, `src/sheets.tsx`, `src/ui.tsx` | Interface |
+| `src/data` | The local database, and everything that reads or changes the library |
+| `src/transfer` | Pairing, connections, sending and receiving |
+| `src/screens`, `src/sheets`, `src/components`, `src/hooks` | Interface: pages, dialogs, shared pieces |
+| `src/lib` | Small helpers |
+| `src/styles` | One stylesheet per area. Colours are set at the top of `base.css` |
 | `public/sw.js` | Offline use, opening files, Android share target |
 | `vercel.json` | Security headers |
+
+Run `npm run format` before committing. Pushing to `main` deploys.
