@@ -1,0 +1,34 @@
+# Satchel
+
+Keep PDFs, links and notes in proper folders, and send them straight from laptop to phone with the folders intact. An installable web app (PWA) with no accounts, no database and no file storage.
+
+## How it works
+
+- **Storage:** everything lives in the browser's own storage (IndexedDB) on each device. The server only delivers the app's static files.
+- **Pairing:** one device shows a QR or 12-character code that works once. Over that connection the two devices agree on a random 256-bit secret, which is what identifies them to each other from then on.
+- **Sending:** files go directly between devices over WebRTC ([Trystero](https://github.com/dmotz/trystero)). Public Nostr relays carry only the encrypted introduction. Items wait in a queue until the other device is open, and a file that is interrupted resumes where it stopped.
+- **Privacy:** a paired device can hand you things, but there is no message for listing or fetching what you have.
+- **Opening files:** the service worker serves a saved file at `/open/<id>/<name>` and the device's own viewer shows it. Saved web pages run in a sandbox, away from the app's data.
+
+## Limits
+
+- Both devices need Satchel open while sending.
+- There is no TURN relay, so some mobile or office networks will block the direct connection. The same Wi-Fi or a phone hotspot works.
+- Clearing the browser's site data deletes that device's library.
+
+## Develop
+
+```sh
+npm install
+npm run dev
+npm run build
+node scripts/icons.mjs   # redraw the icons, needs Chrome
+```
+
+| File | What it does |
+| --- | --- |
+| `src/db.ts` | Local database and shared state |
+| `src/net.ts` | Pairing, connections and transfers |
+| `src/App.tsx`, `src/sheets.tsx`, `src/ui.tsx` | Interface |
+| `public/sw.js` | Offline use, opening files, Android share target |
+| `vercel.json` | Security headers |
