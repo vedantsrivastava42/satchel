@@ -264,9 +264,6 @@ function Welcome({ open }: { open: OpenSheet }) {
         <button className="primary" onClick={() => open({ type: 'add', parentId: null })}><Plus size={18} />Add something</button>
         {!devices.length && <button onClick={() => open({ type: 'devices' })}>Connect your {matchMedia('(pointer: coarse)').matches ? 'laptop' : 'phone'}</button>}
       </div>
-      <div className="folders" aria-hidden>
-        {[['Interview prep', 'marigold', 2], ['Claude docs', 'sky', 1], ['Bills', 'sage', 2]].map(([n, c, k]) => <div key={n} className={`folder ${c}`}><Papers n={k as number} /><div className="front"><b>{n}</b></div></div>)}
-      </div>
     </div>
   )
 }
