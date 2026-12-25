@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { Ellipsis, FolderSync, Plus, Send } from 'lucide-react'
+import { FolderSync, Pencil, Plus, Send } from 'lucide-react'
 import { Crumbs } from '../components/Crumbs'
 import { Formatted } from '../components/Formatted'
 import { List } from '../components/ItemList'
@@ -19,11 +19,13 @@ export function FolderView({ folder, openSheet }: { folder: Item; openSheet: Ope
   const color = pathOf(folder.id)[0]?.color ?? 'sand'
   return (
     <>
-      <Crumbs item={folder} />
       <header className={`folder-head ${color}`}>
+        <Crumbs item={folder} />
         <h1>{folder.name}</h1>
+        {folder.note && <Formatted text={folder.note} />}
+        <SyncLine key={folder.id} folder={folder} openSheet={openSheet} />
         <div className="row-actions">
-          <button onClick={() => openSheet({ type: 'send', ids: [folder.id] })}>
+          <button className="primary" onClick={() => openSheet({ type: 'send', ids: [folder.id] })}>
             <Send size={17} />
             Send {folder.parentId ? 'folder' : 'collection'}
           </button>
@@ -34,22 +36,14 @@ export function FolderView({ folder, openSheet }: { folder: Item; openSheet: Ope
             </button>
           )}
           <button
-            className="icon"
             aria-label={`Edit ${folder.name}`}
             onClick={() => openSheet({ type: 'edit', id: folder.id })}
           >
-            <Ellipsis size={20} />
+            <Pencil size={16} />
+            Edit
           </button>
         </div>
       </header>
-      <SyncLine key={folder.id} folder={folder} openSheet={openSheet} />
-      {folder.note ? (
-        <Formatted text={folder.note} />
-      ) : (
-        <button className="add-note" onClick={() => openSheet({ type: 'edit', id: folder.id })}>
-          Add a description
-        </button>
-      )}
       {kids.length ? (
         <List items={kids} openSheet={openSheet} sortable />
       ) : (

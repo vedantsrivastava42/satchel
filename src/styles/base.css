@@ -1,40 +1,64 @@
 :root {
-  /* surfaces and text */
-  --bg: #131815;
-  --surface: #1c2320;
-  --hover: #262f2b;
-  --line: #303a35;
-  --ink: #e8ede9;
-  --muted: #9daaa3;
-  /* actions and states */
-  --accent: #7fd0ae;
-  --on-accent: #0c1f17;
-  --bad: #f19a88;
-  --ok: #7fd0ae;
-  /* folder card stock, with dark text on top */
-  --marigold: #f2be5c;
-  --coral: #ee9a82;
-  --sage: #a9c58a;
-  --sky: #93bde0;
-  --lilac: #bda9db;
-  --mint: #8fcfbf;
-  --sand: #d4c0a0;
-  --plain: #b9c2bc;
-  --on-folder: #17201c;
-  --paper: #dfe5e0;
+  /* the inside of the bag: surfaces and text */
+  --bg: #1b1315;
+  --surface: #281d20;
+  --hover: #34272b;
+  --line: #3d2f33;
+  --ink: #f5ede7;
+  --muted: #b9a8a6;
+  --bad: #ff9c85;
+  --online: #6fcf97;
+  /* folder card. Colour is used for nothing else: it always says which collection a thing belongs to */
+  --marigold: #e3ab35;
+  --coral: #ea6a47;
+  --sage: #9db266;
+  --sky: #86a8e6;
+  --lilac: #c3a3e0;
+  --mint: #62b8a5;
+  --sand: #d8c6ab;
+  --plain: #8d7d7c;
+  --on-folder: #1b1315;
+  --paper: #f6efe8;
+  --gutter: max(16px, calc((100% - 1080px) / 2));
   color-scheme: dark;
-  font-family: 'Schibsted Grotesk Variable', system-ui, sans-serif;
+  font-family: 'Archivo Variable', system-ui, sans-serif;
   font-size: 16px;
   line-height: 1.45;
   color: var(--ink);
   background: var(--bg);
   -webkit-text-size-adjust: 100%;
 }
+.marigold {
+  --c: var(--marigold);
+}
+.coral {
+  --c: var(--coral);
+}
+.sage {
+  --c: var(--sage);
+}
+.sky {
+  --c: var(--sky);
+}
+.lilac {
+  --c: var(--lilac);
+}
+.mint {
+  --c: var(--mint);
+}
+.sand {
+  --c: var(--sand);
+}
+.plain {
+  --c: var(--plain);
+}
+
 * {
   box-sizing: border-box;
 }
 body {
   margin: 0;
+  overflow-x: clip;
   overscroll-behavior-y: none;
 }
 h1,
@@ -50,16 +74,22 @@ figure {
 ul {
   list-style: none;
 }
+h1,
+h2,
+.brand,
+.folder b {
+  font-stretch: 86%;
+  letter-spacing: -0.01em;
+}
 h1 {
-  font-size: 1.5rem;
-  line-height: 1.2;
-  font-weight: 700;
-  letter-spacing: -0.015em;
+  font-size: 1.75rem;
+  line-height: 1.1;
+  font-weight: 680;
   text-wrap: balance;
 }
 h2 {
-  font-size: 1.0625rem;
-  font-weight: 650;
+  font-size: 1.1875rem;
+  font-weight: 640;
 }
 a {
   color: inherit;
@@ -77,7 +107,7 @@ select {
   color: inherit;
 }
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
 
@@ -86,12 +116,12 @@ button {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 40px;
-  padding: 0 14px;
+  min-height: 42px;
+  padding: 0 15px;
   border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--surface);
-  font-weight: 550;
+  border-radius: 8px;
+  background: none;
+  font-weight: 560;
   font-size: 0.9375rem;
   white-space: nowrap;
   cursor: pointer;
@@ -109,12 +139,12 @@ button:disabled {
   cursor: default;
 }
 button.primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--on-accent);
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--bg);
 }
 button.primary:hover {
-  filter: brightness(1.08);
+  background: #fff;
 }
 button.destructive {
   background: var(--bad);
@@ -127,20 +157,18 @@ button.danger,
 }
 button.quiet {
   border-color: transparent;
-  background: none;
   color: var(--muted);
-  padding: 0 10px;
+  padding: 0 8px;
 }
 .icon {
   display: inline-grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
-  min-height: 40px;
+  width: 42px;
+  height: 42px;
+  min-height: 42px;
   padding: 0;
   border: 0;
-  border-radius: 10px;
-  background: none;
+  border-radius: 8px;
   flex: none;
 }
 .icon:hover {
@@ -157,10 +185,10 @@ input:not([type='checkbox'], [type='radio']),
 textarea,
 select {
   width: 100%;
-  min-height: 44px;
-  padding: 10px 12px;
+  min-height: 46px;
+  padding: 10px 13px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 8px;
   background: var(--surface);
   font-size: 1rem;
 }
@@ -171,5 +199,21 @@ textarea {
 }
 ::placeholder {
   color: var(--muted);
-  opacity: 0.8;
+}
+mark {
+  background: var(--on-folder);
+  color: var(--ink);
+  border-radius: 4px;
+  padding: 1px 6px;
+  font-size: 0.75rem;
+  font-weight: 620;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }

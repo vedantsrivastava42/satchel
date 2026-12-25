@@ -11,7 +11,7 @@
     "format": "prettier --write src public/*.js public/*.html scripts vite.config.ts"
   },
   "dependencies": {
-    "@fontsource-variable/schibsted-grotesk": "^6.0.0",
+    "@fontsource-variable/archivo": "^6.0.0",
     "dompurify": "^3.5.2",
     "idb": "^8.0.4",
     "jsqr": "^1.4.0",

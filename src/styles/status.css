@@ -34,10 +34,10 @@ progress::-webkit-progress-bar {
   background: var(--hover);
 }
 progress::-webkit-progress-value {
-  background: var(--accent);
+  background: var(--ink);
 }
 progress::-moz-progress-bar {
-  background: var(--accent);
+  background: var(--ink);
 }
 .install {
   display: flex;
@@ -79,8 +79,8 @@ progress::-moz-progress-bar {
   max-width: 460px;
   padding: 11px 16px;
   border-radius: 12px;
-  background: var(--on-folder);
-  color: #f3f6f4;
+  background: var(--ink);
+  color: var(--bg);
   font-size: 0.9375rem;
   box-shadow: 0 8px 28px rgb(0 0 0 / 0.28);
   animation: up 0.18s ease-out;
@@ -99,22 +99,15 @@ progress::-moz-progress-bar {
   z-index: 30;
   display: grid;
   place-items: center;
-  border: 3px dashed var(--accent);
+  border: 3px dashed var(--ink);
   border-radius: 20px;
   background: color-mix(in oklab, var(--bg) 88%, transparent);
   font-size: 1.375rem;
   font-weight: 700;
   pointer-events: none;
 }
-@media (min-width: 860px) {
+@media (min-width: 760px) {
   .toaster {
     bottom: 24px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  *,
-  ::before {
-    animation: none !important;
-    transition: none !important;
   }
 }

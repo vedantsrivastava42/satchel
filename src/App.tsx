@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Plus } from 'lucide-react'
-import { Sidebar } from './components/Sidebar'
 import { Toaster } from './components/Toaster'
+import { TopBar } from './components/TopBar'
 import { TransferBar } from './components/TransferBar'
 import { useSnap } from './data/store'
 import { useHash } from './lib/route'
@@ -38,25 +37,19 @@ export function App() {
   if (!snap.ready) return null
   return (
     <div className="app">
-      <Sidebar active={parentId} openSheet={openSheet} />
+      {!note && <TopBar query={query} setQuery={setQuery} parentId={parentId} openSheet={openSheet} />}
       <main>
         <TransferBar />
         {note ? (
           <NoteEditor key={note.id} note={note} openSheet={openSheet} />
         ) : query ? (
-          <Results query={query} setQuery={setQuery} openSheet={openSheet} />
+          <Results query={query} openSheet={openSheet} />
         ) : folder ? (
           <FolderView key={folder.id} folder={folder} openSheet={openSheet} />
         ) : (
-          <Home openSheet={openSheet} setQuery={setQuery} />
+          <Home openSheet={openSheet} />
         )}
       </main>
-      {!note && (
-        <button className="fab" onClick={() => openSheet({ type: 'add', parentId })}>
-          <Plus size={22} />
-          Add
-        </button>
-      )}
       <Sheets sheet={sheet} openSheet={openSheet} />
       {dragging && (
         <div className="dropzone">

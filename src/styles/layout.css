@@ -1,43 +1,45 @@
-/* Layout */
-.app {
-  display: flex;
-  min-height: 100dvh;
-}
+/* The bar at the top, and the column everything sits in */
 main {
-  flex: 1;
-  min-width: 0;
-  max-width: 960px;
-  margin: 0 auto;
-  padding: max(12px, env(safe-area-inset-top)) 16px calc(100px + env(safe-area-inset-bottom));
+  padding: 0 var(--gutter) calc(104px + env(safe-area-inset-bottom));
 }
-main > section {
-  margin-top: 24px;
-}
-aside {
-  display: none;
+.topbar {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: max(12px, env(safe-area-inset-top)) var(--gutter) 14px;
 }
 .brand {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  font-weight: 750;
-  font-size: 1.1875rem;
-  letter-spacing: -0.02em;
+  font-weight: 720;
+  font-size: 1.25rem;
 }
-.brand img {
-  border-radius: 7px;
+.search {
+  grid-column: 1 / -1;
+  order: 1;
+  position: relative;
+  display: block;
 }
-.topbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  min-height: 48px;
-  margin-bottom: 12px;
+.search svg {
+  position: absolute;
+  left: 14px;
+  top: 14px;
+  color: var(--muted);
+  pointer-events: none;
+}
+.search input[type] {
+  padding-left: 42px;
+}
+.topbar.inside .search {
+  display: none;
 }
 .device-button {
   min-width: 0;
-  font-size: 0.875rem;
+  max-width: 56vw;
+  border-color: transparent;
+  background: var(--surface);
 }
 .device-button span {
   overflow: hidden;
@@ -47,94 +49,47 @@ aside {
   width: 9px;
   height: 9px;
   border-radius: 50%;
-  background: var(--muted);
-  opacity: 0.6;
+  box-shadow: inset 0 0 0 2px var(--muted);
   flex: none;
 }
 .dot.on {
-  background: #2fa877;
-  opacity: 1;
+  background: var(--online);
+  box-shadow: none;
 }
-.fab {
+.add {
   position: fixed;
   right: max(16px, env(safe-area-inset-right));
   bottom: calc(20px + env(safe-area-inset-bottom));
   z-index: 5;
-  min-height: 54px;
-  padding: 0 22px 0 18px;
-  border-radius: 16px;
+  min-height: 56px;
+  padding: 0 24px 0 19px;
+  border-radius: 28px;
   font-size: 1.0625rem;
-  background: var(--accent);
-  color: var(--on-accent);
-  border: 0;
-  box-shadow: 0 6px 20px rgb(0 0 0 / 0.22);
-}
-.fab:hover {
-  background: var(--accent);
-  filter: brightness(1.08);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.5);
 }
 
-@media (min-width: 860px) {
-  aside {
-    display: flex;
-    flex-direction: column;
-    gap: 18px;
-    width: 248px;
-    flex: none;
-    position: sticky;
-    top: 0;
-    height: 100dvh;
-    padding: 22px 14px 18px;
-    border-right: 1px solid var(--line);
+@media (min-width: 760px) {
+  .topbar {
+    grid-template-columns: auto minmax(0, 420px) auto auto;
+    justify-content: space-between;
+    padding-block: 18px 22px;
   }
-  aside .brand {
-    padding: 0 8px;
+  .topbar .search {
+    grid-column: auto;
+    order: 0;
   }
-  aside nav {
-    flex: 1;
-    overflow-y: auto;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    margin: 0 -4px;
-    padding: 2px 4px;
+  .topbar.inside .search {
+    display: block;
   }
-  aside nav a,
-  aside nav button {
-    display: flex;
-    align-items: center;
-    justify-content: flex-start;
-    gap: 10px;
-    min-height: 38px;
-    padding: 6px 10px;
-    border: 0;
-    border-radius: 9px;
-    background: none;
+  .add {
+    position: static;
+    min-height: 42px;
+    padding: 0 17px 0 13px;
+    border-radius: 8px;
     font-size: 0.9375rem;
-    font-weight: 500;
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-  aside nav button {
-    color: var(--muted);
-  }
-  aside nav a:hover,
-  aside nav button:hover {
-    background: var(--hover);
-  }
-  aside nav a[aria-current] {
-    background: var(--surface);
-    box-shadow: inset 0 0 0 1px var(--line);
-    font-weight: 650;
+    box-shadow: none;
   }
   main {
-    padding: 28px 36px 60px;
-  }
-  .topbar,
-  .fab {
-    display: none;
-  }
-  h1 {
-    font-size: 1.75rem;
+    padding-bottom: 72px;
   }
 }

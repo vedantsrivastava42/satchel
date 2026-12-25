@@ -1,19 +1,10 @@
 import { List } from '../components/ItemList'
-import { SearchBox } from '../components/SearchBox'
 import { useSort } from '../components/SortSelect'
 import { useSnap } from '../data/store'
 import { plural } from '../lib/format'
 import type { OpenSheet } from '../sheets/types'
 
-export function Results({
-  query,
-  setQuery,
-  openSheet,
-}: {
-  query: string
-  setQuery: (q: string) => void
-  openSheet: OpenSheet
-}) {
+export function Results({ query, openSheet }: { query: string; openSheet: OpenSheet }) {
   const snap = useSnap()
   const order = useSort()
   const words = query.toLowerCase().split(/\s+/).filter(Boolean)
@@ -25,7 +16,6 @@ export function Results({
     .sort(order)
   return (
     <>
-      <SearchBox value={query} onChange={setQuery} focus />
       {hits.length ? (
         <List title={plural(hits.length, 'result')} items={hits} openSheet={openSheet} where sortable />
       ) : (

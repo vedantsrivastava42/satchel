@@ -1,40 +1,17 @@
+import { Folder, Link2, NotebookPen } from 'lucide-react'
+import { pathOf } from '../data/store'
 import { extOf } from '../lib/files'
-import { hostOf } from '../lib/url'
 import type { Item } from '../types'
 
-const TONE: Record<string, string> = {
-  pdf: 'red',
-  doc: 'blue',
-  docx: 'blue',
-  txt: 'grey',
-  md: 'grey',
-  xls: 'green',
-  xlsx: 'green',
-  csv: 'green',
-  ppt: 'orange',
-  pptx: 'orange',
-  png: 'purple',
-  jpg: 'purple',
-  jpeg: 'purple',
-  webp: 'purple',
-  heic: 'purple',
-  html: 'orange',
-}
-
+/** What kind of thing this is, in the colour of the collection it belongs to. */
 export function Badge({ item }: { item: Item }) {
-  if (item.kind === 'folder')
-    return <span className={`badge mini-folder ${item.color ?? 'plain'}`} aria-hidden />
-  const label =
-    item.kind === 'link'
-      ? (hostOf(item.url)[0] ?? '?').toUpperCase()
-      : item.kind === 'note'
-        ? 'Note'
-        : (extOf(item.name) || 'file').slice(0, 4).toUpperCase()
-  const tone =
-    item.kind === 'link' ? 'link' : item.kind === 'note' ? 'note' : (TONE[extOf(item.name)] ?? 'grey')
+  const color = pathOf(item.id)[0]?.color ?? 'plain'
   return (
-    <span className={`badge tone-${tone}`} aria-hidden>
-      {label}
+    <span className={`badge ${color}`} aria-hidden>
+      {item.kind === 'folder' && <Folder size={19} />}
+      {item.kind === 'link' && <Link2 size={19} />}
+      {item.kind === 'note' && <NotebookPen size={18} />}
+      {item.kind === 'file' && (extOf(item.name) || 'file').slice(0, 4).toUpperCase()}
     </span>
   )
 }

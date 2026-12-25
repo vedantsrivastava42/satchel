@@ -20,6 +20,9 @@
   background: rgb(10 16 13 / 0.45);
 }
 .sheet-in {
+  /* dialogs are lighter than the page, and their fields darker */
+  --bg: #281d20;
+  --surface: #1b1315;
   width: 100%;
   max-width: 520px;
   max-height: 92dvh;
@@ -32,7 +35,6 @@
 @keyframes up {
   from {
     transform: translateY(24px);
-    opacity: 0;
   }
 }
 .sheet header {
@@ -158,7 +160,7 @@ legend {
 .toggle input {
   width: 20px;
   height: 20px;
-  accent-color: var(--accent);
+  accent-color: var(--ink);
   margin: 0;
 }
 .colors {
@@ -194,7 +196,7 @@ legend {
     0 0 0 4px var(--ink);
 }
 .swatch:has(:focus-visible) {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--ink);
   outline-offset: 5px;
 }
 .quick {
@@ -215,7 +217,7 @@ legend {
 .notice {
   padding: 11px 14px;
   border-radius: 10px;
-  background: color-mix(in oklab, var(--marigold) 32%, var(--surface));
+  background: var(--hover);
   font-size: 0.9375rem;
 }
 
