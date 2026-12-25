@@ -10,7 +10,8 @@
  */
 import { joinRoom, type MessageAction, type RequestAction, type Room } from 'trystero'
 import { useSyncExternalStore } from 'react'
-import { changed, dbp, getSnap, keepStorage, pathOf, ready, saveDevice, subscribe } from './db'
+import { changed, dbp, descendants, ensureHash, getSnap, keepStorage, pathOf, queueSend, ready, saveDevice, subscribe } from './db'
+import { hashOf } from './hash'
 import type { Device, Item, Kind } from './types'
 import { cleanUrl, COLORS } from './util'
 
@@ -77,6 +78,7 @@ function readItem(raw: unknown): Item {
     const mime = str(r.mime, 128)
     item.mime = /^[\w.+-]+\/[\w.+-]+(;.*)?$/.test(mime) ? mime : 'application/octet-stream'
     item.size = num(r.size)
+    if (/^[0-9a-f]{64}$/.test(str(r.hash, 64))) item.hash = r.hash as string
   }
   return item
 }
@@ -111,7 +113,7 @@ async function filePath(path: Item[], from: string): Promise<string | null> {
   return parent
 }
 
-async function fileItem(item: Item, path: Item[], from: string, blob?: Blob) {
+async function fileItem(item: Item, path: Item[], from: string, sender: string, blob?: Blob) {
   const db = await dbp
   const parentId = await filePath(path, from)
   if (item.kind === 'folder') {
@@ -122,12 +124,47 @@ async function fileItem(item: Item, path: Item[], from: string, blob?: Blob) {
     return
   }
   const cur = await db.get('items', item.id)
+  // The sender has this version, so it never needs sending back
+  const sentTo = { ...cur?.sentTo, [sender]: item.updatedAt }
   const tx = db.transaction(['items', 'blobs'], 'readwrite')
   if (blob) void tx.objectStore('blobs').put(blob, item.id)
-  if (!cur) void tx.objectStore('items').put({ ...item, parentId, from, fresh: true })
+  if (!cur) void tx.objectStore('items').put({ ...item, parentId, from, fresh: true, activeAt: Date.now(), sentTo })
   // Already here: take newer text, but leave it wherever it was filed on this device.
-  else if (item.updatedAt > cur.updatedAt) void tx.objectStore('items').put({ ...cur, ...item, parentId: cur.parentId, from, fresh: true })
+  else if (item.updatedAt > cur.updatedAt) void tx.objectStore('items').put({ ...cur, ...item, parentId: cur.parentId, from, fresh: true, activeAt: Date.now(), sentTo })
   await tx.done
+}
+
+/**
+ * Can this file be filed without sending its contents? Either this device has this very version,
+ * or it holds the same contents somewhere else, whatever the name.
+ */
+async function alreadyHere(item: Item, path: Item[], from: string, sender: string): Promise<boolean> {
+  const db = await dbp
+  const cur = await db.get('items', item.id)
+  if (cur && (await db.getKey('blobs', item.id)) !== undefined) {
+    if (!item.hash || (await ensureHash(cur)) === item.hash) {
+      await fileItem(item, path, from, sender)
+      return true
+    }
+    if (item.updatedAt <= cur.updatedAt) return true // this device has a newer version
+  }
+  if (!item.hash) return false
+  const twins: Item[] = []
+  for (const i of await db.getAll('items'))
+    if (i.kind === 'file' && i.id !== item.id && i.size === item.size && (await ensureHash(i)) === item.hash) twins.push(i)
+  if (!twins.length) return false
+  if (!cur) {
+    const parentId = await filePath(path, from)
+    const twin = twins.find((t) => t.parentId === parentId && t.name === item.name)
+    if (twin) {
+      if (!twin.note && item.note) await db.put('items', { ...twin, hash: item.hash, note: item.note })
+      return true
+    }
+  }
+  const blob = await db.get('blobs', twins[0].id)
+  if (!blob) return false
+  await fileItem(item, path, from, sender, blob)
+  return true
 }
 
 const chunkRange = (id: string) => IDBKeyRange.bound([id, 0], [id, Number.MAX_SAFE_INTEGER])
@@ -149,15 +186,18 @@ function receive(link: Link) {
       const item = readItem(rawItem)
       const path = (Array.isArray(rawPath) ? rawPath : []).slice(0, 64).map(readItem).filter((p) => p.kind === 'folder')
       const db = await dbp
-      const have = item.kind !== 'file' || (await db.getKey('blobs', item.id)) !== undefined
+      const before = await db.get('items', item.id)
+      const have = item.kind !== 'file' ? (await fileItem(item, path, who(), link.device.id), true) : await alreadyHere(item, path, who(), link.device.id)
       if (have) {
-        await fileItem(item, path, who())
         await changed()
-        if (item.kind !== 'folder') arrived(item)
+        const after = getSnap().items.get(item.id)
+        if (item.kind !== 'folder' && after && after.updatedAt !== before?.updatedAt) arrived(item)
         return { need: false, from: 0 }
       }
       const room = await navigator.storage?.estimate?.().catch(() => undefined)
       if (room?.quota && room.usage !== undefined && item.size! > room.quota - room.usage) throw new Error('Not enough space on the other device')
+      const old = await db.get('partials', item.id)
+      if (old && (old.item.hash !== item.hash || old.item.size !== item.size)) await db.delete('chunks', chunkRange(item.id)) // pieces of another version
       const keys = await db.getAllKeys('chunks', chunkRange(item.id))
       let from = 0
       while (from < keys.length && keys[from][1] === from) from++
@@ -184,8 +224,8 @@ function receive(link: Link) {
       const p = await db.get('partials', id as string)
       if (!p) throw new Error('Unexpected data')
       const blob = new Blob(await db.getAll('chunks', chunkRange(p.id)), { type: p.item.mime })
-      const whole = blob.size === p.item.size
-      if (whole) await fileItem(p.item, p.path, who(), blob)
+      const whole = blob.size === p.item.size && (!p.item.hash || (await hashOf(blob)) === p.item.hash)
+      if (whole) await fileItem(p.item, p.path, who(), link.device.id, blob)
       const tx = db.transaction(['chunks', 'partials'], 'readwrite')
       void tx.objectStore('chunks').delete(chunkRange(p.id))
       void tx.objectStore('partials').delete(p.id)
@@ -202,7 +242,7 @@ function receive(link: Link) {
 // ---------- sending ----------
 
 /** What goes over the wire: no local-only fields. */
-const wire = ({ from: _f, fresh: _n, sentTo: _s, parentId: _p, ...rest }: Item) => rest
+const wire = ({ from: _f, fresh: _n, sentTo: _s, syncTo: _y, activeAt: _a, parentId: _p, ...rest }: Item) => rest
 
 async function sendItem(link: Link, item: Item, peer: string, signal: AbortSignal) {
   const id = link.device.id
@@ -210,6 +250,7 @@ async function sendItem(link: Link, item: Item, peer: string, signal: AbortSigna
   const total = item.kind === 'file' ? item.size! : 0
   setLink(id, { sending: { name: item.name, done: 0, total } })
   const path = pathOf(item.parentId).map(wire)
+  if (item.kind === 'file') item = { ...item, hash: await ensureHash(item) }
   const reply = await link.offer.request({ item: wire(item), path } as never, { ...opts, timeoutMs: 30_000 })
   if (!reply.need) return
   const blob = await (await dbp).get('blobs', item.id)
@@ -336,6 +377,18 @@ async function close(id: string) {
   await link.room.leave().catch(() => {})
 }
 
+/** Folders set to sync: queue whatever their devices don't have yet. */
+async function queueSynced() {
+  const { items, devices, outbox } = getSnap()
+  const queued = new Set(outbox.map((o) => o.key))
+  for (const folder of items.values())
+    for (const d of folder.syncTo ?? []) {
+      if (!devices.some((x) => x.id === d)) continue
+      const due = [folder, ...descendants(folder.id)].filter((i) => (i.sentTo?.[d] ?? 0) < i.updatedAt && !queued.has(`${d}:${i.id}`))
+      if (due.length) await queueSend(due.map((i) => i.id), d, true)
+    }
+}
+
 let syncing = Promise.resolve()
 /** Make the open rooms match the paired devices, and start on anything queued. */
 const sync = () =>
@@ -343,6 +396,7 @@ const sync = () =>
     const { devices } = getSnap()
     for (const [id, link] of links) if (devices.find((d) => d.id === id)?.secret !== link.device.secret) await close(id)
     for (const d of devices) if (!links.has(d.id)) await open(d)
+    await queueSynced()
     for (const link of links.values()) if (link.peer && !state.links[link.device.id]?.error) void pump(link)
   }).catch(() => {}))
 

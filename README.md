@@ -7,6 +7,8 @@ Keep PDFs, links and notes in proper folders, and send them straight from laptop
 - **Storage:** everything lives in the browser's own storage (IndexedDB) on each device. The server only delivers the app's static files.
 - **Pairing:** one device shows a QR or 12-character code that works once. Over that connection the two devices agree on a random 256-bit secret, which is what identifies them to each other from then on.
 - **Sending:** files go directly between devices over WebRTC ([Trystero](https://github.com/dmotz/trystero)). Public Nostr relays carry only the encrypted introduction. Items wait in a queue until the other device is open, and a file that is interrupted resumes where it stopped.
+- **Same files again:** files carry a fingerprint of their contents. Adding a folder that is already here offers to add only what's new, replace it or keep both, and a device never receives contents it already holds.
+- **Linked folders:** in Chrome or Edge, a collection can be linked to a folder on the computer. New and changed files come in when Satchel is opened, and can go on to other devices by themselves. Deletions are never carried over.
 - **Privacy:** a paired device can hand you things, but there is no message for listing or fetching what you have.
 - **Opening files:** the service worker serves a saved file at `/open/<id>/<name>` and the device's own viewer shows it. Saved web pages run in a sandbox, away from the app's data.
 
@@ -29,6 +31,7 @@ node scripts/icons.mjs   # redraw the icons, needs Chrome
 | --- | --- |
 | `src/db.ts` | Local database and shared state |
 | `src/net.ts` | Pairing, connections and transfers |
+| `src/folders.ts`, `src/hash.ts` | Recognising copies, and linked folders |
 | `src/App.tsx`, `src/sheets.tsx`, `src/ui.tsx` | Interface |
 | `public/sw.js` | Offline use, opening files, Android share target |
 | `vercel.json` | Security headers |

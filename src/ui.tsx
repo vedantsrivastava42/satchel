@@ -1,10 +1,10 @@
 import DOMPurify from 'dompurify'
-import { X } from 'lucide-react'
+import { ArrowDownUp, X } from 'lucide-react'
 import { marked } from 'marked'
 import { type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { getFile, getSnap, patchItem, useSnap } from './db'
 import type { Item } from './types'
-import { canPreview, extOf, hostOf, isIOS } from './util'
+import { canPreview, extOf, hostOf, isIOS, SORTS, sorter, type Sort } from './util'
 
 // ---------- route: #/f/<folder id> or #/n/<note id>, so the phone's back button works ----------
 
@@ -125,14 +125,40 @@ export async function saveOrShare(item: Item) {
 }
 
 export function openItem(item: Item) {
-  if (item.fresh) void patchItem(item.id, { fresh: false }, false)
   if (item.kind === 'folder') return go(`/f/${item.id}`)
+  void patchItem(item.id, { fresh: false, activeAt: Date.now() }, false)
   if (item.kind === 'note') return go(`/n/${item.id}`)
   if (item.kind === 'link') return void window.open(item.url, '_blank', 'noopener,noreferrer')
   // The service worker serves the saved file at this address, and the device's own viewer shows it.
   if (navigator.serviceWorker?.controller && (canPreview(item.mime) || !isIOS))
     return void window.open(`/open/${item.id}/${encodeURIComponent(item.name)}`, '_blank')
   void saveOrShare(item)
+}
+
+// ---------- sorting: one choice for the whole app, remembered on this device ----------
+
+const saved = localStorage.getItem('sort') as Sort | null
+let sort: Sort = saved && saved in SORTS ? saved : 'activity'
+const sortSubs = new Set<() => void>()
+export function useSort() {
+  const { activity } = useSnap()
+  const now = useSyncExternalStore((f) => (sortSubs.add(f), () => void sortSubs.delete(f)), () => sort)
+  return useMemo(() => sorter(now, activity), [now, activity])
+}
+export function SortSelect() {
+  useSort()
+  return (
+    <label className="sort">
+      <ArrowDownUp size={16} aria-hidden />
+      <select aria-label="Sort by" value={sort} onChange={(e) => {
+        sort = e.target.value as Sort
+        localStorage.setItem('sort', sort)
+        for (const f of sortSubs) f()
+      }}>
+        {Object.entries(SORTS).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+      </select>
+    </label>
+  )
 }
 
 // ---------- small pieces ----------

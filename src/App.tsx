@@ -1,11 +1,12 @@
-import { ArrowLeft, CheckCheck, Clock, Ellipsis, Laptop, ListChecks, Plus, Search, Send, Smartphone, Trash2, FolderInput, X } from 'lucide-react'
+import { ArrowLeft, FolderSync, CheckCheck, Clock, Ellipsis, Laptop, ListChecks, Plus, Search, Send, Smartphone, Trash2, FolderInput, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { descendants, getSnap, moveItems, patchItem, pathOf, removeItems, useSnap } from './db'
+import { canLink, checkAllSources, checkSource, sourceFor, type Check } from './folders'
 import { onArrival, readCode, useNet } from './net'
-import { fromDrop, fromInput, newNote, sendTo, Sheets, useOnline, type OpenSheet, type SheetState } from './sheets'
+import { fromDrop, fromInput, handleFromDrop, newNote, reportCheck, sendTo, Sheets, useOnline, type OpenSheet, type SheetState } from './sheets'
 import type { Item } from './types'
-import { Badge, Formatted, FolderSelect, go, openItem, plain, say, Toaster, useHash } from './ui'
-import { byOrder, cleanUrl, formatDate, formatSize, hostOf, isInstalled, isIOS, plural } from './util'
+import { Badge, Formatted, FolderSelect, go, openItem, plain, say, SortSelect, Toaster, useHash, useSort } from './ui'
+import { cleanUrl, formatDate, formatSize, hostOf, isInstalled, isIOS, plural } from './util'
 
 type InstallEvent = Event & { prompt: () => Promise<unknown> }
 let installEvent: InstallEvent | null = null
@@ -60,6 +61,22 @@ export function App() {
     })
   }, [])
 
+  // Linked folders: look for new files on opening the app and on coming back to it
+  useEffect(() => {
+    if (!snap.ready) return
+    const look = () => {
+      if (!document.hidden && getSnap().sources.size)
+        void checkAllSources().then((n) => n && say(`${plural(n, 'file')} came in from your linked folders`))
+    }
+    look()
+    document.addEventListener('visibilitychange', look)
+    addEventListener('focus', look)
+    return () => {
+      document.removeEventListener('visibilitychange', look)
+      removeEventListener('focus', look)
+    }
+  }, [snap.ready])
+
   const dragging = useDropAndPaste(parentId, open)
 
   if (!snap.ready) return null
@@ -113,8 +130,8 @@ function useDropAndPaste(parentId: string | null, open: OpenSheet) {
       depth = 0
       setDragging(false)
       const link = cleanUrl(e.dataTransfer!.getData('text/uri-list').split('\n')[0] ?? '')
-      const picked = await fromDrop(e.dataTransfer!)
-      if (picked.length) open({ type: 'files', parentId: parent.current, picked })
+      const [picked, handle] = await Promise.all([fromDrop(e.dataTransfer!), handleFromDrop(e.dataTransfer!)])
+      if (picked.length) open({ type: 'files', parentId: parent.current, picked, handle })
       else if (link) open({ type: 'link', parentId: parent.current, url: link })
       else say('That folder is empty')
     }
@@ -158,7 +175,8 @@ function DeviceButton({ open }: { open: OpenSheet }) {
 
 function Sidebar({ active, open }: { active: string | null; open: OpenSheet }) {
   const snap = useSnap()
-  const tops = (snap.children.get(null) ?? []).filter((i) => i.kind === 'folder').sort(byOrder)
+  const order = useSort()
+  const tops = (snap.children.get(null) ?? []).filter((i) => i.kind === 'folder').sort(order)
   const root = pathOf(active)[0]?.id
   return (
     <aside>
@@ -226,9 +244,10 @@ function SearchBox({ value, onChange, focus }: { value: string; onChange: (q: st
 
 function Home({ open, setQuery }: { open: OpenSheet; setQuery: (q: string) => void }) {
   const snap = useSnap()
+  const order = useSort()
   const top = snap.children.get(null) ?? []
-  const folders = top.filter((i) => i.kind === 'folder').sort(byOrder)
-  const loose = top.filter((i) => i.kind !== 'folder').sort(byOrder)
+  const folders = top.filter((i) => i.kind === 'folder').sort(order)
+  const loose = top.filter((i) => i.kind !== 'folder').sort(order)
   const recent = [...snap.items.values()].filter((i) => i.kind !== 'folder' && i.parentId).sort((a, b) => Number(!!b.fresh) - Number(!!a.fresh) || b.createdAt - a.createdAt).slice(0, 5)
   return (
     <>
@@ -240,7 +259,7 @@ function Home({ open, setQuery }: { open: OpenSheet; setQuery: (q: string) => vo
         <>
           <SearchBox value="" onChange={setQuery} />
           <section>
-            <h1>Collections</h1>
+            <div className="list-head"><h1>Collections</h1>{folders.length > 1 && <SortSelect />}</div>
             <div className="folders">
               {folders.map((f) => <FolderCard key={f.id} folder={f} />)}
               <button className="new-folder" onClick={() => open({ type: 'folder', parentId: null })}><Plus size={20} />New collection</button>
@@ -298,9 +317,44 @@ function Crumbs({ item }: { item: Item }) {
   )
 }
 
+/** Shown when this folder, or one it sits in, is linked or syncing. Opening it checks for new files. */
+function SyncLine({ folder, open }: { folder: Item; open: OpenSheet }) {
+  const { devices } = useSnap()
+  const source = sourceFor(folder.id)
+  const root = source && getSnap().items.get(source.folderId)
+  const [check, setCheck] = useState<Check | null>(null)
+  const run = async (quiet: boolean) => {
+    if (!source || !root) return
+    setCheck(null)
+    // The browser only shows its permission question right after a tap
+    const r = await checkSource(source.folderId, !quiet || !!navigator.userActivation?.isActive).catch(() => null)
+    setCheck(r)
+    if (r) reportCheck(r, root.name, quiet)
+  }
+  useEffect(() => void run(true), [source?.folderId])
+  const holder = pathOf(folder.id).reverse().find((p) => p.syncTo?.length)
+  const to = devices.filter((d) => holder?.syncTo?.includes(d.id)).map((d) => d.name)
+  if (!source && !to.length) return null
+  return (
+    <div className="sync-line">
+      <FolderSync size={17} aria-hidden />
+      <p>
+        {source && (check?.state === 'ask' ? <>Satchel needs permission to read “{source.name}” again.</>
+          : check?.state === 'missing' ? <>“{source.name}” was moved or deleted on this device.</>
+          : <>Linked to “{source.name}” on this device{source.checkedAt > 0 && `, checked ${formatDate(source.checkedAt)}`}.</>)}
+        {to.length > 0 && ` New files go to ${to.join(' and ')}.`}
+      </p>
+      {check?.state === 'ask' ? <button onClick={() => void run(false)}>Allow</button>
+        : check?.state === 'missing' && root ? <button onClick={() => open({ type: 'sync', id: root.id })}>Fix</button> : null}
+    </div>
+  )
+}
+
 function FolderView({ folder, open }: { folder: Item; open: OpenSheet }) {
   const snap = useSnap()
-  const kids = [...(snap.children.get(folder.id) ?? [])].sort(byOrder)
+  const order = useSort()
+  useEffect(() => void patchItem(folder.id, { activeAt: Date.now() }, false), [])
+  const kids = [...(snap.children.get(folder.id) ?? [])].sort(order)
   const color = pathOf(folder.id)[0]?.color ?? 'sand'
   return (
     <>
@@ -309,31 +363,34 @@ function FolderView({ folder, open }: { folder: Item; open: OpenSheet }) {
         <h1>{folder.name}</h1>
         <div className="row-actions">
           <button onClick={() => open({ type: 'send', ids: [folder.id] })}><Send size={17} />Send {folder.parentId ? 'folder' : 'collection'}</button>
+          {(canLink() || snap.devices.length > 0) && <button onClick={() => open({ type: 'sync', id: folder.id })}><FolderSync size={17} />Sync</button>}
           <button className="icon" aria-label={`Edit ${folder.name}`} onClick={() => open({ type: 'edit', id: folder.id })}><Ellipsis size={20} /></button>
         </div>
       </header>
+      <SyncLine key={folder.id} folder={folder} open={open} />
       {folder.note ? <Formatted text={folder.note} /> : <button className="add-note" onClick={() => open({ type: 'edit', id: folder.id })}>Add a description</button>}
-      {kids.length ? <List items={kids} open={open} /> : <div className="empty"><p>Nothing here yet.</p><button onClick={() => open({ type: 'add', parentId: folder.id })}><Plus size={18} />Add to {folder.name}</button></div>}
+      {kids.length ? <List items={kids} open={open} sortable /> : <div className="empty"><p>Nothing here yet.</p><button onClick={() => open({ type: 'add', parentId: folder.id })}><Plus size={18} />Add to {folder.name}</button></div>}
     </>
   )
 }
 
 function Results({ query, setQuery, open }: { query: string; setQuery: (q: string) => void; open: OpenSheet }) {
   const snap = useSnap()
+  const order = useSort()
   const words = query.toLowerCase().split(/\s+/).filter(Boolean)
   const hits = [...snap.items.values()].filter((i) => {
     const hay = `${i.name} ${i.note} ${i.url ?? ''} ${i.body ?? ''}`.toLowerCase()
     return words.every((w) => hay.includes(w))
-  }).sort(byOrder)
+  }).sort(order)
   return (
     <>
       <SearchBox value={query} onChange={setQuery} focus />
-      {hits.length ? <List title={plural(hits.length, 'result')} items={hits} open={open} where /> : <div className="empty"><p>Nothing matches “{query}”.</p></div>}
+      {hits.length ? <List title={plural(hits.length, 'result')} items={hits} open={open} where sortable /> : <div className="empty"><p>Nothing matches “{query}”.</p></div>}
     </>
   )
 }
 
-function List({ title, items, open, where }: { title?: string; items: Item[]; open: OpenSheet; where?: boolean }) {
+function List({ title, items, open, where, sortable }: { title?: string; items: Item[]; open: OpenSheet; where?: boolean; sortable?: boolean }) {
   const [picked, setPicked] = useState<Set<string> | null>(null)
   const ids = items.filter((i) => picked?.has(i.id)).map((i) => i.id)
   const act = (type: 'send' | 'move' | 'delete') => (open({ type, ids }), setPicked(null))
@@ -346,6 +403,7 @@ function List({ title, items, open, where }: { title?: string; items: Item[]; op
     <section>
       <div className="list-head">
         {title && <h2>{title}</h2>}
+        {sortable && !picked && items.length > 1 && <SortSelect />}
         {picked ? (
           <div className="row-actions">
             <button disabled={!ids.length} onClick={() => act('send')}><Send size={16} />Send {ids.length || ''}</button>

@@ -253,3 +253,28 @@ progress::-moz-progress-bar { background: var(--accent); }
 .dropzone { position: fixed; inset: 12px; z-index: 30; display: grid; place-items: center; border: 3px dashed var(--accent); border-radius: 20px; background: color-mix(in oklab, var(--bg) 88%, transparent); font-size: 1.375rem; font-weight: 700; pointer-events: none; }
 @media (min-width: 860px) { .toaster { bottom: 24px; } }
 @media (prefers-reduced-motion: reduce) { *, ::before { animation: none !important; transition: none !important; } }
+
+/* ---------- already here, and sync ---------- */
+.already { display: grid; gap: 8px; }
+.already legend small { font-size: 0.875rem; font-weight: 400; }
+.already legend { font-size: 1rem; }
+.sheet .option:not(.toggle, .swatch) { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); font-weight: 400; cursor: pointer; }
+.sheet .option:has(:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.option input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--accent); flex: none; }
+.option span, .toggle.tall span { display: grid; gap: 1px; font-size: 0.875rem; color: var(--muted); }
+.option b, .toggle.tall b { font-size: 0.9375rem; font-weight: 620; color: var(--ink); }
+.toggle.tall { align-items: flex-start; }
+.toggle.tall input { flex: none; margin-top: 1px; }
+.block { display: grid; gap: 10px; }
+.block p, .toggles p { font-size: 0.9375rem; color: var(--muted); }
+.block p b { color: var(--ink); }
+.sync-line { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; font-size: 0.875rem; color: var(--muted); }
+.sync-line svg { flex: none; }
+.sync-line p { min-width: 0; overflow-wrap: anywhere; }
+.sync-line button { min-height: 34px; color: var(--ink); }
+.sort { position: relative; display: inline-flex; align-items: center; color: var(--muted); }
+.sort svg { position: absolute; left: 10px; pointer-events: none; }
+.sort select:not([multiple]) { width: auto; min-height: 40px; padding: 4px 8px 4px 32px; border-color: transparent; background-color: transparent; font-size: 0.9375rem; font-weight: 550; cursor: pointer; }
+.sort select:hover { background-color: var(--hover); }
+.list-head > .sort:first-child { margin-left: -10px; }
+main > section > .list-head > h1 { margin-right: auto; }

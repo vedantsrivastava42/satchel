@@ -1,6 +1,7 @@
 import { type DBSchema, openDB } from 'idb'
 import { useSyncExternalStore } from 'react'
-import type { Device, Item, Outgoing, Partial_, Self } from './types'
+import { hashOf } from './hash'
+import type { Device, Item, Outgoing, Partial_, Self, Source } from './types'
 import { COLORS, guessDeviceName, mimeFor, newId } from './util'
 
 interface Schema extends DBSchema {
@@ -35,20 +36,25 @@ export type Snapshot = {
   devices: Device[]
   outbox: Outgoing[]
   self: Self
+  /** Folders linked to one on this computer, by folder id. */
+  sources: Map<string, Source>
+  /** When each thing was last added, changed or opened. A folder counts everything inside it. */
+  activity: Map<string, number>
 }
 
-let snap: Snapshot = { ready: false, items: new Map(), children: new Map(), devices: [], outbox: [], self: { id: '', name: '' } }
+let snap: Snapshot = { ready: false, items: new Map(), children: new Map(), devices: [], outbox: [], self: { id: '', name: '' }, sources: new Map(), activity: new Map() }
 const listeners = new Set<() => void>()
 const channel = new BroadcastChannel('satchel')
 
 async function load() {
   const db = await dbp
   const tx = db.transaction(['items', 'devices', 'outbox', 'kv'], 'readwrite')
-  const [items, devices, outbox, saved] = await Promise.all([
+  const [items, devices, outbox, saved, sources] = await Promise.all([
     tx.objectStore('items').getAll(),
     tx.objectStore('devices').getAll(),
     tx.objectStore('outbox').getAll(),
     tx.objectStore('kv').get('self') as Promise<Self | undefined>,
+    tx.objectStore('kv').getAll(IDBKeyRange.bound('source:', 'source:\uffff')) as Promise<Source[]>,
   ])
   const self = saved ?? { id: newId(), name: guessDeviceName() }
   if (!saved) tx.objectStore('kv').put(self, 'self')
@@ -59,13 +65,22 @@ async function load() {
     if (list) list.push(it)
     else children.set(it.parentId, [it])
   }
+  const byId = new Map(items.map((i) => [i.id, i]))
+  const activity = new Map<string, number>()
+  for (const it of items) {
+    const at = Math.max(it.updatedAt, it.createdAt, it.activeAt ?? 0)
+    for (let cur: Item | undefined = it, n = 0; cur && n < 64 && (activity.get(cur.id) ?? 0) < at; cur = cur.parentId ? byId.get(cur.parentId) : undefined, n++)
+      activity.set(cur.id, at)
+  }
   snap = {
     ready: true,
-    items: new Map(items.map((i) => [i.id, i])),
+    items: byId,
+    activity,
     children,
     devices: devices.sort((a, b) => a.pairedAt - b.pairedAt),
     outbox: outbox.sort((a, b) => a.seq - b.seq),
     self,
+    sources: new Map(sources.map((x) => [x.folderId, x])),
   }
   for (const l of listeners) l()
 }
@@ -140,8 +155,9 @@ export async function patchItem(id: string, patch: Partial<Item>, touch = true) 
 
 export async function removeItems(ids: string[]) {
   const all = new Set(ids.flatMap((id) => [id, ...descendants(id).map((d) => d.id)]))
-  const tx = (await dbp).transaction(['items', 'blobs', 'outbox'], 'readwrite')
+  const tx = (await dbp).transaction(['items', 'blobs', 'outbox', 'kv'], 'readwrite')
   for (const id of all) {
+    void tx.objectStore('kv').delete(`source:${id}`)
     void tx.objectStore('items').delete(id)
     void tx.objectStore('blobs').delete(id)
   }
@@ -170,58 +186,57 @@ export function makeItem(p: Pick<Item, 'kind' | 'parentId' | 'name'> & Partial<I
 
 export type Picked = { file: File; path: string[] }
 
-const sha = async (b: Blob) => new Uint8Array(await crypto.subtle.digest('SHA-256', await b.arrayBuffer())).join()
+/** The contents' fingerprint, worked out and remembered if this file doesn't have one yet. */
+export async function ensureHash(item: Item): Promise<string | undefined> {
+  if (item.hash) return item.hash
+  const db = await dbp
+  const blob = await db.get('blobs', item.id)
+  if (!blob) return undefined
+  const hash = await hashOf(blob)
+  const tx = db.transaction('items', 'readwrite')
+  const cur = await tx.store.get(item.id)
+  if (cur && !cur.hash && cur.size === blob.size) await tx.store.put({ ...cur, hash })
+  await tx.done
+  return hash
+}
 
 /**
- * Save files into a folder, recreating the sub-folders they came from.
- * An identical file that is already there is reused; a different one with the same name gets a number.
- * Returns the ids to send: the outermost new or reused things.
+ * Save loose files into a folder. An identical file that is already there is reused;
+ * a different one with the same name gets a number. Returns the ids to send.
  */
-export async function addFiles(picked: Picked[], parentId: string | null, note = ''): Promise<string[]> {
+export async function addFiles(files: File[], parentId: string | null, note = ''): Promise<string[]> {
   const db = await dbp
-  const top = new Set<string>()
-  const known = [...snap.items.values()]
-  const kids = (pid: string | null) => known.filter((i) => i.parentId === pid)
-
-  for (const { file, path } of picked) {
-    let pid = parentId
-    for (const [depth, name] of path.entries()) {
-      let folder = kids(pid).find((i) => i.kind === 'folder' && i.name === name)
-      if (!folder) {
-        folder = makeItem({ kind: 'folder', parentId: pid, name, color: pid === null ? nextColor() : undefined })
-        known.push(folder)
-        await db.put('items', folder)
-      }
-      if (depth === 0) top.add(folder.id)
-      pid = folder.id
-    }
-    const same = kids(pid).filter((i) => i.kind === 'file')
-    const twin = same.find((i) => i.name === file.name)
-    if (twin && twin.size === file.size) {
-      const old = await db.get('blobs', twin.id)
-      if (old && (await sha(old)) === (await sha(file))) {
-        if (!path.length) top.add(twin.id)
-        continue
-      }
+  const ids: string[] = []
+  const here = [...(snap.children.get(parentId) ?? [])]
+  for (const file of files) {
+    const hash = await hashOf(file)
+    const twin = here.find((i) => i.kind === 'file' && i.name === file.name)
+    if (twin && twin.size === file.size && (await ensureHash(twin)) === hash) {
+      ids.push(twin.id)
+      continue
     }
     let name = file.name
-    for (let n = 2; same.some((i) => i.name === name); n++) name = file.name.replace(/(\.[^.]+)?$/, ` (${n})$1`)
-    const item = makeItem({ kind: 'file', parentId: pid, name, note, mime: mimeFor(file.name, file.type), size: file.size })
+    for (let n = 2; here.some((i) => i.name === name); n++) name = file.name.replace(/(\.[^.]+)?$/, ` (${n})$1`)
+    const item = makeItem({ kind: 'file', parentId, name, note, mime: mimeFor(file.name, file.type), size: file.size, hash })
     const tx = db.transaction(['items', 'blobs'], 'readwrite')
     void tx.objectStore('blobs').put(file.slice(0, file.size, item.mime), item.id)
     void tx.objectStore('items').put(item)
     await tx.done
-    known.push(item)
-    if (!path.length) top.add(item.id)
+    here.push(item)
+    ids.push(item.id)
   }
   keepStorage()
   await changed()
-  return [...top]
+  return ids
 }
 
-/** Queue things for a device. Folders bring everything inside them. */
-export async function queueSend(ids: string[], deviceId: string) {
-  const list = [...new Set(ids.flatMap((id) => [id, ...descendants(id).map((d) => d.id)]))].filter((id) => snap.items.has(id))
+/** Queue things for a device. Folders bring everything inside them. `onlyNew` skips what it already has. */
+export async function queueSend(ids: string[], deviceId: string, onlyNew = false) {
+  const list = [...new Set(ids.flatMap((id) => [id, ...descendants(id).map((d) => d.id)]))].filter((id) => {
+    const it = snap.items.get(id)
+    return it && !(onlyNew && (it.sentTo?.[deviceId] ?? 0) >= it.updatedAt)
+  })
+  if (!list.length) return 0
   const tx = (await dbp).transaction('outbox', 'readwrite')
   let seq = Date.now() * 1000
   for (const itemId of list) void tx.store.put({ key: `${deviceId}:${itemId}`, deviceId, itemId, seq: seq++ })

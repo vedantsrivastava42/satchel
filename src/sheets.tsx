@@ -1,7 +1,8 @@
-import { Camera, Check, Download, ExternalLink, File as FileIcon, FolderPlus, FolderUp, Link2, NotebookPen, RotateCw, Send, Trash2 } from 'lucide-react'
+import { Camera, Check, FolderSync, RefreshCw, Download, ExternalLink, File as FileIcon, FolderPlus, FolderUp, Link2, NotebookPen, RotateCw, Send, Trash2 } from 'lucide-react'
 import qrcode from 'qrcode-generator'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { addFiles, clearOutbox, descendants, forgetDevice, keepStorage, makeItem, moveItems, nextColor, patchItem, putItem, queueSend, removeItems, renameSelf, useSnap, type Picked } from './db'
+import { addFiles, clearOutbox, descendants, forgetDevice, keepStorage, makeItem, moveItems, nextColor, patchItem, pathOf, putItem, queueSend, removeItems, renameSelf, useSnap, type Picked } from './db'
+import { addFolders, canLink, checkSource, findMatches, linkFolder, pickedFrom, unlinkFolder, type Check as Checked, type Choice, type Match } from './folders'
 import { hostPairing, joinPairing, newCode, readCode, retry, showCode, useNet } from './net'
 import type { Device, Item } from './types'
 import { FolderSelect, go, nameOf, openItem, say, saveOrShare, Sheet, useSendTo } from './ui'
@@ -9,7 +10,8 @@ import { cleanUrl, COLORS, formatDate, formatSize, isInstalled, isIOS, plural, t
 
 export type SheetState =
   | { type: 'add'; parentId: string | null }
-  | { type: 'files'; parentId: string | null; picked: Picked[] }
+  | { type: 'files'; parentId: string | null; picked: Picked[]; handle?: FileSystemDirectoryHandle }
+  | { type: 'sync'; id: string }
   | { type: 'link'; parentId: string | null; url?: string; title?: string }
   | { type: 'folder'; parentId: string | null }
   | { type: 'edit'; id: string }
@@ -19,12 +21,14 @@ export type SheetState =
   | { type: 'devices'; code?: string }
 export type OpenSheet = (s: SheetState | null) => void
 
-export async function sendTo(ids: string[], deviceIds: string[], online: (id: string) => boolean) {
+export async function sendTo(ids: string[], deviceIds: string[], online: (id: string) => boolean, onlyNew = false) {
   if (!deviceIds.length || !ids.length) return
+  let queued = 0
   for (const d of deviceIds) {
-    await queueSend(ids, d)
+    queued += await queueSend(ids, d, onlyNew)
     retry(d)
   }
+  if (!queued) return say(`Nothing new to send. ${deviceIds.map(nameOf).join(' and ')} already has it all.`)
   const waiting = deviceIds.filter((d) => !online(d))
   say(waiting.length ? `Waiting for ${waiting.map(nameOf).join(' and ')}. It sends when Satchel is open there.` : `Sending to ${deviceIds.map(nameOf).join(' and ')}`)
 }
@@ -41,6 +45,12 @@ export function fromInput(files: FileList): Picked[] {
     .map((file) => ({ file, rel: file.webkitRelativePath || file.name }))
     .filter((f) => !hidden(f.rel))
     .map(({ file, rel }) => ({ file, path: rel.split('/').slice(0, -1) }))
+}
+/** A dropped folder also gives a handle, which lets it be kept in sync. Must be called while the drop is being handled. */
+export function handleFromDrop(dt: DataTransfer): Promise<FileSystemDirectoryHandle | undefined> {
+  const item = dt.items[0] as DataTransferItem & { getAsFileSystemHandle?: () => Promise<FileSystemHandle | null> }
+  if (dt.items.length !== 1 || !canLink() || !item?.getAsFileSystemHandle) return Promise.resolve(undefined)
+  return item.getAsFileSystemHandle().then((h) => (h?.kind === 'directory' ? (h as FileSystemDirectoryHandle) : undefined), () => undefined)
 }
 export async function fromDrop(dt: DataTransfer): Promise<Picked[]> {
   const entries = [...dt.items].map((i) => i.webkitGetAsEntry?.()).filter((e): e is FileSystemEntry => !!e)
@@ -74,11 +84,19 @@ function AddSheet({ parentId, open }: { parentId: string | null; open: OpenSheet
     else say('Nothing to add there')
   }
   const inside = parentId !== null
+  const pickFolder = async () => {
+    if (!canLink()) return folder.current!.click()
+    const handle = await chooseFolder()
+    if (!handle) return
+    const p = await pickedFrom(handle)
+    if (p.length) open({ type: 'files', parentId, picked: p, handle })
+    else say('That folder is empty')
+  }
   return (
     <Sheet title="Add" onClose={() => open(null)}>
       <div className="choices">
         <button onClick={() => files.current!.click()}><FileIcon /><span><b>Files</b>PDFs, documents, images, anything</span></button>
-        {canFolder && <button onClick={() => folder.current!.click()}><FolderUp /><span><b>A whole folder</b>Keeps its sub-folders as they are</span></button>}
+        {canFolder && <button onClick={() => void pickFolder()}><FolderUp /><span><b>A whole folder</b>Keeps its sub-folders as they are</span></button>}
         <button onClick={() => open({ type: 'link', parentId })}><Link2 /><span><b>Link</b>A Claude document or any web page</span></button>
         <button onClick={() => void newNote(parentId, open)}><NotebookPen /><span><b>Note</b>Write or paste formatted text</span></button>
         <button onClick={() => open({ type: 'folder', parentId })}><FolderPlus /><span><b>{inside ? 'New folder' : 'New collection'}</b>{inside ? 'Inside this one' : 'A home for one topic'}</span></button>
@@ -97,36 +115,175 @@ export async function newNote(parentId: string | null, open: OpenSheet, body = '
   go(`/n/${item.id}`)
 }
 
-function FilesSheet({ parentId, picked, open }: { parentId: string | null; picked: Picked[]; open: OpenSheet }) {
+/** The browser's own folder picker. Undefined if it was closed. */
+async function chooseFolder() {
+  try {
+    return await window.showDirectoryPicker!({ mode: 'read', id: 'satchel' })
+  } catch (e) {
+    if ((e as Error).name !== 'AbortError') say('That folder could not be opened')
+    return undefined
+  }
+}
+
+function AlreadyHere({ match: m, choice, onChange }: { match: Match; choice: Choice; onChange: (c: Choice) => void }) {
+  const total = m.same + m.fresh + m.changed
+  const where = pathOf(m.folder.parentId).map((p) => p.name).join(' / ')
+  const options: [Choice, string, string][] = [
+    ['merge', 'Add only what\'s new', m.fresh + m.changed
+      ? `${plural(m.fresh + m.changed, 'file')} added to the folder you have.${m.changed ? ` ${plural(m.changed, 'changed file')} kept beside the old version.` : ''}`
+      : 'Everything is already there, so nothing is copied.'],
+    ['replace', 'Replace the old one', `Ends up with exactly these files.${m.extra ? ` ${plural(m.extra, 'file')} not in this folder will be deleted.` : ''} Identical ones aren't copied again.`],
+    ['both', 'Keep both', 'Adds this as a separate folder.'],
+  ]
+  return (
+    <fieldset className="already">
+      <legend>
+        {m.same === total ? 'You already have this folder' : m.same ? 'You already have part of this folder' : 'There is already a folder with this name'}
+        <small>“{m.folder.name}”{where && ` in ${where}`} has {m.same === total ? (total === 1 ? 'the same file' : `the same ${total} files`) : `${m.same} of these ${plural(total, 'file')}`}.</small>
+      </legend>
+      {options.map(([value, label, about]) => (
+        <label key={value} className="option">
+          <input type="radio" name={`dup-${m.top}`} checked={choice === value} onChange={() => onChange(value)} />
+          <span><b>{label}</b>{about}</span>
+        </label>
+      ))}
+    </fieldset>
+  )
+}
+
+function FilesSheet({ parentId, picked, handle, open }: { parentId: string | null; picked: Picked[]; handle?: FileSystemDirectoryHandle; open: OpenSheet }) {
   const [dest, setDest] = useState(parentId)
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
+  const [matches, setMatches] = useState<Match[] | null>(null)
+  const [choices, setChoices] = useState<Record<string, Choice>>({})
+  const [keep, setKeep] = useState(true)
   const online = useOnline()
   const { to, toggles, verb } = useSendTo()
   const total = picked.reduce((n, p) => n + p.file.size, 0)
-  const single = picked.length === 1
+  const loose = picked.filter((p) => !p.path.length).map((p) => p.file)
+  const single = picked.length === 1 && loose.length === 1
+  const tops = new Set(picked.filter((p) => p.path.length).map((p) => p.path[0]))
+  // Where it goes only matters if something is being put somewhere new
+  const needsPlace = loose.length > 0 || [...tops].some((t) => !matches?.some((m) => m.top === t) || choices[t] === 'both')
+
+  useEffect(() => {
+    let live = true
+    setMatches(null)
+    findMatches(picked, dest).then((m) => live && setMatches(m), () => live && setMatches([]))
+    return () => void (live = false)
+  }, [picked, dest])
+
+  const choose = (m: Match, c: Choice) => {
+    setChoices({ ...choices, [m.top]: c })
+    // A second copy belongs beside the first, not inside it
+    if (c === 'both' && pathOf(dest).some((p) => p.id === m.folder.id)) setDest(m.folder.parentId)
+  }
+
   const save = async () => {
     setBusy(true)
     try {
-      const ids = await addFiles(picked, dest, single ? note.trim() : '')
+      const ids = loose.length ? await addFiles(loose, dest, single ? note.trim() : '') : []
+      const folders = await addFolders(picked, dest, matches ?? [], choices)
+      const roots = Object.values(folders)
+      if (handle && keep && roots.length === 1) {
+        await patchItem(roots[0], { syncTo: to }, false)
+        await linkFolder(roots[0], handle)
+      }
       open(null)
-      if (to.length) await sendTo(ids, to, online)
-      else say(`${plural(picked.length, 'file')} saved`)
-      if (dest) go(`/f/${dest}`)
+      const old = matches?.filter((m) => choices[m.top] !== 'both') ?? []
+      const nothing = !loose.length && old.length === tops.size && old.every((m) => (choices[m.top] ?? 'merge') === 'merge' && !m.fresh && !m.changed)
+      if (to.length) await sendTo([...ids, ...roots], to, online, true)
+      else say(nothing ? 'Already up to date' : old.length ? 'Folder updated' : `${plural(picked.length, 'file')} saved`)
+      const show = roots.length === 1 && !loose.length ? roots[0] : dest
+      if (show) go(`/f/${show}`)
     } catch (e) {
       setBusy(false)
       say((e as Error).name === 'QuotaExceededError' ? 'Not enough space on this device' : `Could not save: ${(e as Error).message}`)
     }
   }
   return (
-    <Sheet title={`Add ${single ? '1 file' : `${picked.length} files`}`} onClose={() => open(null)} footer={<button className="primary" disabled={busy} onClick={() => void save()}>{busy ? 'Saving…' : verb}</button>}>
+    <Sheet title={`Add ${picked.length === 1 ? '1 file' : `${picked.length} files`}`} onClose={() => open(null)} footer={<button className="primary" disabled={busy || !matches} onClick={() => void save()}>{busy ? 'Saving…' : matches ? verb : 'Checking for copies…'}</button>}>
       <ul className="picked">
         {picked.slice(0, 5).map((p, i) => <li key={i}><span>{[...p.path, p.file.name].join(' / ')}</span><small>{formatSize(p.file.size)}</small></li>)}
         {picked.length > 5 && <li><span>and {picked.length - 5} more</span><small>{formatSize(total)} in all</small></li>}
       </ul>
-      <label>Put in<FolderSelect value={dest} onChange={setDest} /></label>
+      {matches?.map((m) => <AlreadyHere key={m.top} match={m} choice={choices[m.top] ?? 'merge'} onChange={(c) => choose(m, c)} />)}
+      {needsPlace && <label>Put in<FolderSelect value={dest} onChange={setDest} /></label>}
       {single && <label>Description<textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="What is this for? (optional)" /></label>}
       {toggles}
+      {handle && (
+        <label className="toggle tall">
+          <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />
+          <span><b>Keep in sync</b>Files you add to “{handle.name}” on this device later show up here when you open it{to.length ? `, and go to ${to.map(nameOf).join(' and ')} too` : ''}.</span>
+        </label>
+      )}
+    </Sheet>
+  )
+}
+
+export function reportCheck(r: Checked, name: string, quiet = false) {
+  if (r.state === 'ok') {
+    const parts = [r.added && `${plural(r.added, 'new file')} added`, r.updated && `${r.updated} updated`].filter(Boolean)
+    if (parts.length) say(`${name}: ${parts.join(', ')}`)
+    else if (!quiet) say(`${name} is up to date`)
+  } else if (!quiet) say(r.state === 'missing' ? 'The linked folder was moved or deleted. Link it again.' : 'Satchel needs permission to read that folder')
+}
+
+function SyncSheet({ item, open }: { item: Item; open: OpenSheet }) {
+  const { sources, devices } = useSnap()
+  const [busy, setBusy] = useState(false)
+  const source = sources.get(item.id)
+  const link = async () => {
+    const handle = await chooseFolder()
+    if (!handle) return
+    setBusy(true)
+    try {
+      reportCheck(await linkFolder(item.id, handle), item.name)
+    } finally {
+      setBusy(false)
+    }
+  }
+  const check = async () => {
+    setBusy(true)
+    try {
+      reportCheck(await checkSource(item.id, true), item.name)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Sheet title={`Sync ${item.name}`} onClose={() => open(null)}>
+      <fieldset className="block">
+        <legend>Folder on this device</legend>
+        {!canLink() ? <p>Linking a folder works in Chrome or Edge on a laptop. Set it up there and new files can still sync to this device.</p>
+          : source ? (
+            <>
+              <p>Linked to <b>{source.name}</b>. New and changed files come in when you open Satchel. Files you delete there stay here.</p>
+              <div className="row-actions">
+                <button disabled={busy} onClick={() => void check()}><RefreshCw size={16} />{busy ? 'Checking…' : 'Check now'}</button>
+                <button disabled={busy} onClick={() => void unlinkFolder(item.id)}>Unlink</button>
+              </div>
+            </>
+          ) : (
+            <>
+              <p>Choose the same folder on this device. Files that are already here won't be copied again, and new ones come in whenever you open it.</p>
+              <div className="row-actions"><button disabled={busy} onClick={() => void link()}><FolderSync size={17} />{busy ? 'Comparing…' : 'Choose folder'}</button></div>
+            </>
+          )}
+      </fieldset>
+      <fieldset className="toggles">
+        <legend>Send anything new to</legend>
+        {devices.length ? devices.map((d) => (
+          <label key={d.id} className="toggle">
+            <input type="checkbox" checked={!!item.syncTo?.includes(d.id)} onChange={(e) => {
+              const rest = (item.syncTo ?? []).filter((x) => x !== d.id)
+              void patchItem(item.id, { syncTo: e.target.checked ? [...rest, d.id] : rest }, false)
+            }} />
+            <span>{d.name}</span>
+          </label>
+        )) : <p>No devices connected yet.</p>}
+      </fieldset>
     </Sheet>
   )
 }
@@ -447,6 +604,10 @@ export function Sheets({ sheet, open }: { sheet: SheetState | null; open: OpenSh
     case 'send': return <SendSheet {...sheet} open={open} />
     case 'delete': return <DeleteSheet {...sheet} open={open} />
     case 'devices': return <DevicesSheet {...sheet} open={open} />
+    case 'sync': {
+      const item = snap.items.get(sheet.id)
+      return item ? <SyncSheet item={item} open={open} /> : null
+    }
     case 'edit': {
       const item = snap.items.get(sheet.id)
       return item ? <EditSheet key={item.id} item={item} open={open} /> : null
