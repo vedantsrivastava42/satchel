@@ -2,12 +2,12 @@ import { useEffect } from 'react'
 import { FolderSync, Pencil, Plus, Send } from 'lucide-react'
 import { Crumbs } from '../components/Crumbs'
 import { Formatted } from '../components/Formatted'
-import { List } from '../components/ItemList'
+import { Tiles } from '../components/Tiles'
 import { useSort } from '../components/SortSelect'
 import { SyncLine } from '../components/SyncLine'
 import { patchItem } from '../data/items'
 import { canLink } from '../data/linkedFolders'
-import { pathOf, useSnap } from '../data/store'
+import { descendants, pathOf, useSnap } from '../data/store'
 import type { OpenSheet } from '../sheets/types'
 import type { Item } from '../types'
 
@@ -16,18 +16,25 @@ export function FolderView({ folder, openSheet }: { folder: Item; openSheet: Ope
   const order = useSort()
   useEffect(() => void patchItem(folder.id, { activeAt: Date.now() }, false), [])
   const kids = [...(snap.children.get(folder.id) ?? [])].sort(order)
+  const files = descendants(folder.id).filter((i) => i.kind !== 'folder').length
   const color = pathOf(folder.id)[0]?.color ?? 'sand'
   return (
-    <>
-      <header className={`folder-head ${color}`}>
+    <div className="folder-page">
+      <header className="folder-head">
         <Crumbs item={folder} />
-        <h1>{folder.name}</h1>
+        <h1>
+          {folder.name} <span className={`count ${color}`}>{files}</span>
+        </h1>
         {folder.note && <Formatted text={folder.note} />}
         <SyncLine key={folder.id} folder={folder} openSheet={openSheet} />
         <div className="row-actions">
-          <button className="primary" onClick={() => openSheet({ type: 'send', ids: [folder.id] })}>
+          <button
+            className="primary"
+            aria-label={`Send ${folder.parentId ? 'folder' : 'collection'}`}
+            onClick={() => openSheet({ type: 'send', ids: [folder.id] })}
+          >
             <Send size={17} />
-            Send {folder.parentId ? 'folder' : 'collection'}
+            Send
           </button>
           {(canLink() || snap.devices.length > 0) && (
             <button onClick={() => openSheet({ type: 'sync', id: folder.id })}>
@@ -45,7 +52,7 @@ export function FolderView({ folder, openSheet }: { folder: Item; openSheet: Ope
         </div>
       </header>
       {kids.length ? (
-        <List items={kids} openSheet={openSheet} sortable />
+        <Tiles items={kids} openSheet={openSheet} sortable />
       ) : (
         <div className="empty">
           <p>Nothing here yet.</p>
@@ -55,6 +62,6 @@ export function FolderView({ folder, openSheet }: { folder: Item; openSheet: Ope
           </button>
         </div>
       )}
-    </>
+    </div>
   )
 }

@@ -1,32 +1,37 @@
 :root {
-  /* the inside of the bag: surfaces and text */
-  --bg: #1b1315;
-  --surface: #281d20;
-  --hover: #34272b;
-  --line: #3d2f33;
-  --ink: #f5ede7;
-  --muted: #b9a8a6;
-  --bad: #ff9c85;
-  --online: #6fcf97;
-  /* folder card. Colour is used for nothing else: it always says which collection a thing belongs to */
-  --marigold: #e3ab35;
-  --coral: #ea6a47;
-  --sage: #9db266;
-  --sky: #86a8e6;
-  --lilac: #c3a3e0;
-  --mint: #62b8a5;
-  --sand: #d8c6ab;
-  --plain: #8d7d7c;
-  --on-folder: #1b1315;
-  --paper: #f6efe8;
-  --gutter: max(16px, calc((100% - 1080px) / 2));
+  /* A graphite table, so that the pages lying on it are the brightest thing in view */
+  --bg: #26272a;
+  --raised: #37393d;
+  --field: #1c1d1f;
+  --hover: #484a4f;
+  --line: #414348;
+  --ink: #f5f5f3;
+  --muted: #b0b2b7;
+  --bad: #ff9a85;
+  --online: #5fd394;
+  /* Colour always says which collection a thing belongs to */
+  --marigold: #f4b72f;
+  --coral: #ff7a59;
+  --sage: #a9c46c;
+  --sky: #7db0ff;
+  --lilac: #c6a5f2;
+  --mint: #5ccbb0;
+  --sand: #dcc8a6;
+  --plain: #c4c6cb;
+  --on-color: #1b1c1e;
+  --edge: 18px;
   color-scheme: dark;
-  font-family: 'Archivo Variable', system-ui, sans-serif;
+  font-family: 'Mona Sans Variable', system-ui, sans-serif;
   font-size: 16px;
   line-height: 1.45;
   color: var(--ink);
   background: var(--bg);
   -webkit-text-size-adjust: 100%;
+}
+@media (min-width: 860px) {
+  :root {
+    --edge: clamp(32px, 4vw, 72px);
+  }
 }
 .marigold {
   --c: var(--marigold);
@@ -56,9 +61,11 @@
 * {
   box-sizing: border-box;
 }
+html {
+  overflow-x: clip;
+}
 body {
   margin: 0;
-  overflow-x: clip;
   overscroll-behavior-y: none;
 }
 h1,
@@ -75,16 +82,14 @@ ul {
   list-style: none;
 }
 h1,
-h2,
-.brand,
-.folder b {
-  font-stretch: 86%;
-  letter-spacing: -0.01em;
+h2 {
+  font-stretch: 112%;
+  letter-spacing: -0.02em;
 }
 h1 {
   font-size: 1.75rem;
   line-height: 1.1;
-  font-weight: 680;
+  font-weight: 640;
   text-wrap: balance;
 }
 h2 {
@@ -189,7 +194,7 @@ select {
   padding: 10px 13px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: var(--surface);
+  background: var(--field);
   font-size: 1rem;
 }
 textarea {
@@ -201,8 +206,8 @@ textarea {
   color: var(--muted);
 }
 mark {
-  background: var(--on-folder);
-  color: var(--ink);
+  background: var(--ink);
+  color: var(--bg);
   border-radius: 4px;
   padding: 1px 6px;
   font-size: 0.75rem;

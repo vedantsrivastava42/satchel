@@ -11,6 +11,7 @@ Keep PDFs, links and notes in proper folders, and send them straight from laptop
 - **Same files again:** files carry a fingerprint of their contents. Adding a folder that is already here offers to add only what's new, replace it or keep both, and a device never receives contents it already holds.
 - **Linked folders:** in Chrome or Edge, a collection can be linked to a folder on the computer. New and changed files come in when Satchel is opened, and can go on to other devices by themselves. Deletions are never carried over.
 - **Privacy:** a paired device can hand you things, but there is no message for listing or fetching what you have.
+- **Covers:** the first page of a PDF is drawn once with pdf.js, loaded only when needed, and kept on that device as a small picture. Covers are never sent.
 - **Opening files:** the service worker serves a saved file at `/open/<id>/<name>` and the device's own viewer shows it. Saved web pages run in a sandbox, away from the app's data.
 
 ## Limits
@@ -35,7 +36,7 @@ node scripts/icons.mjs   # redraw the icons, needs Chrome
 | `src/transfer` | Pairing, connections, sending and receiving |
 | `src/screens`, `src/sheets`, `src/components`, `src/hooks` | Interface: pages, dialogs, shared pieces |
 | `src/lib` | Small helpers |
-| `src/styles` | One stylesheet per area. Colours are set at the top of `base.css` |
+| `src/styles` | One stylesheet per area. Colours are set at the top of `base.css`. Greys for the interface; colour only ever says which collection something belongs to |
 | `public/sw.js` | Offline use, opening files, Android share target |
 | `vercel.json` | Security headers |
 

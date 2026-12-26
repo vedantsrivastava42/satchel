@@ -17,19 +17,18 @@
   display: none;
 }
 .sheet::backdrop {
-  background: rgb(10 16 13 / 0.45);
+  background: rgb(12 12 14 / 0.6);
 }
 .sheet-in {
-  /* dialogs are lighter than the page, and their fields darker */
-  --bg: #281d20;
-  --surface: #1b1315;
+  --bg: #323438;
+  --line: #4b4d53;
   width: 100%;
   max-width: 520px;
   max-height: 92dvh;
   display: flex;
   flex-direction: column;
   background: var(--bg);
-  border-radius: 20px 20px 0 0;
+  border-radius: 14px 14px 0 0;
   animation: up 0.2s ease-out;
 }
 @keyframes up {
@@ -84,36 +83,64 @@ legend {
 .sheet label :is(input, textarea, select) {
   font-weight: 400;
 }
-@media (min-width: 640px) {
+/* On a wide screen, a panel down the right side that leaves the table in view */
+@media (min-width: 860px) {
   .sheet {
-    align-items: center;
+    align-items: stretch;
+    justify-content: flex-end;
   }
   .sheet-in {
-    border-radius: 18px;
-    max-height: 86dvh;
+    max-width: 440px;
+    max-height: none;
+    border-radius: 0;
+    box-shadow: -20px 0 60px rgb(0 0 0 / 0.4);
+    animation-name: across;
+  }
+  .sheet header {
+    padding: 22px 16px 10px 28px;
+  }
+  .sheet-body {
+    flex: 1;
+    padding: 10px 28px 28px;
   }
   .sheet footer {
-    justify-content: flex-end;
-    padding-bottom: 16px;
+    padding: 16px 28px 22px;
   }
-  .sheet footer button {
-    flex: none;
-    min-width: 120px;
-    min-height: 42px;
+}
+@keyframes across {
+  from {
+    transform: translateX(40px);
   }
+}
+.pictured {
+  display: grid;
+  grid-template-columns: minmax(0, 170px) minmax(0, 1fr);
+  align-items: end;
+  gap: 24px;
+  padding: 4px 0 8px;
+}
+.pictured .cover {
+  width: 100%;
+}
+.pictured .quick {
+  display: grid;
+}
+.pictured .quick button {
+  justify-content: flex-start;
 }
 .choices {
   display: grid;
-  gap: 8px;
 }
 .choices button {
   justify-content: flex-start;
-  gap: 16px;
-  min-height: 62px;
-  padding: 10px 16px;
+  gap: 18px;
+  min-height: 68px;
+  padding: 10px 4px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
   text-align: left;
   white-space: normal;
-  border-radius: 12px;
 }
 .choices span {
   display: grid;
@@ -128,8 +155,8 @@ legend {
 }
 .picked {
   border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--surface);
+  border-radius: 8px;
+  background: var(--field);
   padding: 4px 12px;
 }
 .picked li {
@@ -175,9 +202,9 @@ legend {
 .swatch {
   width: 40px;
   height: 40px;
-  border-radius: 10px;
+  border-radius: 8px;
   background: var(--c);
-  color: var(--on-folder);
+  color: var(--on-color);
   display: grid;
   place-items: center;
   cursor: pointer;
@@ -216,15 +243,15 @@ legend {
 }
 .notice {
   padding: 11px 14px;
-  border-radius: 10px;
+  border-radius: 8px;
   background: var(--hover);
   font-size: 0.9375rem;
 }
 
 .devices {
   border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--surface);
+  border-radius: 8px;
+  background: var(--field);
 }
 .devices li {
   display: flex;
@@ -261,7 +288,7 @@ legend {
   display: grid;
   grid-template-columns: 1fr 1fr;
   padding: 3px;
-  border-radius: 12px;
+  border-radius: 8px;
   background: var(--hover);
 }
 .tabs button {
@@ -270,7 +297,7 @@ legend {
   border-radius: 9px;
 }
 .tabs [aria-selected='true'] {
-  background: var(--surface);
+  background: var(--field);
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.14);
 }
 .show-code {
@@ -287,10 +314,10 @@ legend {
 .qr {
   width: min(220px, 60vw);
   background: #fff;
-  border-radius: 12px;
+  border-radius: 8px;
 }
 .qr path {
-  fill: var(--on-folder);
+  fill: var(--on-color);
 }
 .code {
   font-size: 1.375rem;
@@ -316,22 +343,20 @@ legend {
   width: 100%;
   aspect-ratio: 1;
   object-fit: cover;
-  border-radius: 14px;
+  border-radius: 8px;
   background: #000;
 }
 
 .storage-line {
-  width: 100%;
-  min-height: 52px;
-  margin-top: 28px;
   justify-content: flex-start;
+  margin: 26px 0 0 -8px;
+  padding: 6px 8px;
+  border: 0;
   text-align: left;
   white-space: normal;
   font-weight: 400;
+  font-size: 0.875rem;
   color: var(--muted);
-}
-.storage-line span {
-  flex: 1;
 }
 .storage-line b {
   display: inline-block;

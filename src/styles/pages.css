@@ -117,7 +117,7 @@ input.note-title:not([type='checkbox']) {
   padding: 12px 14px;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: var(--surface);
+  background: var(--field);
 }
 .formatted pre code {
   background: none;
@@ -167,35 +167,104 @@ input.note-title:not([type='checkbox']) {
   padding-top: max(8px, env(safe-area-inset-top));
 }
 
+.folder-head {
+  display: grid;
+  justify-items: start;
+  align-content: start;
+  gap: 14px;
+  margin-bottom: 22px;
+}
+.folder-head h1 {
+  font-size: 2.25rem;
+  line-height: 1.04;
+  overflow-wrap: anywhere;
+}
+.folder-head .count {
+  vertical-align: 0.3em;
+  margin-left: 4px;
+}
+.folder-head .formatted {
+  color: var(--muted);
+}
+.empty {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+  padding: 24px 0;
+  color: var(--muted);
+}
+.empty button {
+  color: var(--ink);
+  white-space: normal;
+}
+@media (min-width: 860px) {
+  .folder-page {
+    display: grid;
+    grid-template-columns: minmax(240px, 26%) minmax(0, 1fr);
+    gap: clamp(40px, 5vw, 88px);
+  }
+  .folder-head {
+    position: sticky;
+    top: 30px;
+    max-height: calc(100dvh - 130px);
+    overflow-y: auto;
+    align-self: start;
+  }
+  .folder-head h1 {
+    font-size: clamp(2.25rem, 3.4vw, 3.25rem);
+  }
+}
+
+.search {
+  display: grid;
+  gap: 20px;
+}
+.search input[type] {
+  padding: 6px 0 10px;
+  border: 0;
+  border-bottom: 2px solid var(--line);
+  border-radius: 0;
+  background: none;
+  font-size: clamp(2.25rem, 6vw, 4rem);
+  line-height: 1.1;
+  font-weight: 640;
+  font-stretch: 112%;
+  letter-spacing: -0.02em;
+}
+.search input:focus {
+  outline: none;
+  border-color: var(--ink);
+}
+.search p {
+  color: var(--muted);
+}
+
 .welcome {
   display: grid;
-  align-items: center;
-  gap: 32px;
-  padding: 4vh 0;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 18px;
+  padding-top: 7vh;
+  overflow: hidden;
+  margin-right: calc(-1 * var(--edge));
 }
 .welcome h1 {
-  font-size: clamp(2.25rem, 8vw, 3.5rem);
-  line-height: 1;
+  max-width: 12ch;
+  font-size: clamp(2.5rem, 7vw, 5rem);
+  line-height: 0.98;
 }
 .welcome p {
-  margin: 16px 0 24px;
-  max-width: 40ch;
+  max-width: 42ch;
+  padding-right: var(--edge);
   color: var(--muted);
-  font-size: 1.125rem;
+  font-size: 1.0625rem;
 }
-.welcome img {
-  width: min(74vw, 420px);
-  height: auto;
-  order: -1;
-  justify-self: center;
+.blanks {
+  display: flex;
+  gap: 22px;
+  margin-top: 30px;
 }
-@media (min-width: 760px) {
-  .welcome {
-    grid-template-columns: minmax(0, 1fr) auto;
-    padding: 9vh 0;
-  }
-  .welcome img {
-    order: 0;
-    width: min(38vw, 420px);
-  }
+.blanks .cover {
+  flex: none;
+  height: clamp(170px, 26vh, 260px);
 }

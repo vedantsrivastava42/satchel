@@ -1,16 +1,17 @@
 import { useState } from 'react'
-import { CheckCheck, Clock, Ellipsis, FolderInput, ListChecks, Send, Trash2 } from 'lucide-react'
-import { Badge } from './Badge'
+import { Check, CheckCheck, Clock, Ellipsis, FolderInput, ListChecks, Send, Trash2 } from 'lucide-react'
+import { Cover } from './Cover'
 import { plain } from './Formatted'
 import { SortSelect } from './SortSelect'
-import { pathOf, useSnap } from '../data/store'
+import { descendants, pathOf, useSnap } from '../data/store'
 import { formatDate, formatSize, plural } from '../lib/format'
 import { openItem } from '../lib/open'
 import { hostOf } from '../lib/url'
 import type { OpenSheet } from '../sheets/types'
 import type { Item } from '../types'
 
-export function List({
+/** Everything in one place as a grid of covers, with a mode for picking several. */
+export function Tiles({
   title,
   items,
   openSheet,
@@ -70,9 +71,9 @@ export function List({
           </button>
         )}
       </div>
-      <ul className="rows">
+      <ul className="tiles">
         {items.map((i) => (
-          <Row
+          <Tile
             key={i.id}
             item={i}
             openSheet={openSheet}
@@ -86,7 +87,7 @@ export function List({
   )
 }
 
-function Row({
+function Tile({
   item,
   openSheet,
   where,
@@ -100,16 +101,16 @@ function Row({
   onPick?: () => void
 }) {
   const snap = useSnap()
-  const kids = snap.children.get(item.id)?.length ?? 0
+  const inside = descendants(item.id).filter((i) => i.kind !== 'folder').length
   const waiting = snap.outbox.some((o) => o.itemId === item.id)
   const on = snap.devices.filter((d) => (item.sentTo?.[d.id] ?? 0) >= item.updatedAt)
-  const about = plain(item.note || (item.kind === 'note' ? item.body : ''))
+  const about = plain(item.note)
   const facts = [
     where &&
       pathOf(item.parentId)
         .map((p) => p.name)
         .join(' / '),
-    item.kind === 'folder' && (kids ? plural(kids, 'item') : 'Empty'),
+    item.kind === 'folder' && (inside ? plural(inside, 'item') : 'Empty'),
     item.kind === 'file' && formatSize(item.size),
     item.kind === 'link' && hostOf(item.url),
     item.kind !== 'folder' && formatDate(item.createdAt),
@@ -117,14 +118,16 @@ function Row({
     .filter(Boolean)
     .join(' · ')
   return (
-    <li className={picked ? 'picked-row' : ''}>
+    <li className={`tile ${picked ? 'picked-tile' : ''}`}>
       <button
         className="row"
         onClick={onPick ?? (() => openItem(item))}
         aria-pressed={onPick ? !!picked : undefined}
       >
-        {onPick && <span className={`tick ${picked ? 'on' : ''}`} />}
-        <Badge item={item} />
+        <span className="stage">
+          <Cover item={item} />
+          {onPick && <span className={`tick ${picked ? 'on' : ''}`}>{picked && <Check size={20} />}</span>}
+        </span>
         <span className="row-text">
           <b>
             {item.name || 'Untitled note'}

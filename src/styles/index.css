@@ -1,7 +1,8 @@
 @import './base.css';
 @import './layout.css';
-@import './folders.css';
-@import './lists.css';
+@import './covers.css';
+@import './shelves.css';
+@import './tiles.css';
 @import './pages.css';
 @import './sheets.css';
 @import './status.css';

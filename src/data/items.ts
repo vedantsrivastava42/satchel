@@ -1,5 +1,6 @@
 import { dbPromise } from './db'
 import { hashOf } from './hash'
+import { thumbnailKey } from './thumbnails'
 import { changed, descendants, getSnap, pathOf } from './store'
 import { mimeFor, numbered } from '../lib/files'
 import type { Item } from '../types'
@@ -34,6 +35,7 @@ export async function removeItems(ids: string[]) {
   const tx = (await dbPromise).transaction(['items', 'blobs', 'outbox', 'kv'], 'readwrite')
   for (const id of all) {
     void tx.objectStore('kv').delete(`source:${id}`)
+    void tx.objectStore('kv').delete(thumbnailKey(id))
     void tx.objectStore('items').delete(id)
     void tx.objectStore('blobs').delete(id)
   }

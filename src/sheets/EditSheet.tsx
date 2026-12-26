@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Download, ExternalLink, Send, Trash2 } from 'lucide-react'
 import { Colors } from '../components/Colors'
+import { Cover } from '../components/Cover'
 import { FolderSelect } from '../components/FolderSelect'
 import { Sheet } from '../components/Sheet'
 import { nameOf } from '../data/devices'
@@ -40,32 +41,35 @@ export function EditSheet({ item, openSheet }: { item: Item; openSheet: OpenShee
         </button>
       }
     >
-      <div className="quick">
-        {!folder && (
-          <button
-            onClick={() => {
-              openItem(item)
-              openSheet(null)
-            }}
-          >
-            <ExternalLink size={17} />
-            Open
+      <div className={`about ${folder ? '' : 'pictured'}`}>
+        {!folder && <Cover item={item} />}
+        <div className="quick">
+          {!folder && (
+            <button
+              onClick={() => {
+                openItem(item)
+                openSheet(null)
+              }}
+            >
+              <ExternalLink size={17} />
+              Open
+            </button>
+          )}
+          <button onClick={() => openSheet({ type: 'send', ids: [item.id] })}>
+            <Send size={17} />
+            Send
           </button>
-        )}
-        <button onClick={() => openSheet({ type: 'send', ids: [item.id] })}>
-          <Send size={17} />
-          Send
-        </button>
-        {item.kind === 'file' && (
-          <button onClick={() => void saveOrShare(item)}>
-            <Download size={17} />
-            Save or share
+          {item.kind === 'file' && (
+            <button onClick={() => void saveOrShare(item)}>
+              <Download size={17} />
+              Save or share
+            </button>
+          )}
+          <button className="danger" onClick={() => openSheet({ type: 'delete', ids: [item.id] })}>
+            <Trash2 size={17} />
+            Delete
           </button>
-        )}
-        <button className="danger" onClick={() => openSheet({ type: 'delete', ids: [item.id] })}>
-          <Trash2 size={17} />
-          Delete
-        </button>
+        </div>
       </div>
       <label>
         Name

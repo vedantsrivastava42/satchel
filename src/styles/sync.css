@@ -16,8 +16,8 @@
   gap: 12px;
   padding: 12px 14px;
   border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--surface);
+  border-radius: 8px;
+  background: var(--field);
   font-weight: 400;
   cursor: pointer;
 }
@@ -68,7 +68,6 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  margin: 0 0 14px;
   font-size: 0.875rem;
   color: var(--muted);
 }
@@ -82,34 +81,4 @@
 .sync-line button {
   min-height: 34px;
   color: var(--ink);
-}
-.sort {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  color: var(--muted);
-}
-.sort svg {
-  position: absolute;
-  left: 10px;
-  pointer-events: none;
-}
-.sort select:not([multiple]) {
-  width: auto;
-  min-height: 40px;
-  padding: 4px 8px 4px 32px;
-  border-color: transparent;
-  background-color: transparent;
-  font-size: 0.9375rem;
-  font-weight: 550;
-  cursor: pointer;
-}
-.sort select:hover {
-  background-color: var(--hover);
-}
-.list-head > .sort:first-child {
-  margin-left: -10px;
-}
-main > section > .list-head > h1 {
-  margin-right: auto;
 }

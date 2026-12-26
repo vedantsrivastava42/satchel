@@ -16,7 +16,7 @@ for (const [name, size, fill, radius] of icons) {
   const page = await browser.newPage({ viewport: { width: size, height: size } })
   await page.setContent(`
     <body style="margin: 0; background: transparent">
-      <div style="height: 100vh; display: grid; place-items: center; background: #3a1c20; border-radius: ${radius * size}px">
+      <div style="height: 100vh; display: grid; place-items: center; background: #f5f5f3; border-radius: ${radius * size}px">
         <img width="${fill * size}" src="data:image/svg+xml;base64,${art}">
       </div>`)
   await page.screenshot({ path: `public/${name}.png`, omitBackground: true })
