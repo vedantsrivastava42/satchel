@@ -14,7 +14,13 @@ export function useUpdates() {
       )
       const latest = BUILD.exec(page)?.[0]
       const running = document.querySelector<HTMLScriptElement>('script[type=module]')?.src ?? ''
-      if (latest && !running.endsWith(latest) && !isBusy()) location.reload()
+      if (!latest || running.endsWith(latest)) return
+      // For a few seconds after a release the page can be out before the files it needs
+      const complete = await fetch(latest).then(
+        (r) => r.ok,
+        () => false,
+      )
+      if (complete && !isBusy()) location.reload()
     }
     document.addEventListener('visibilitychange', check)
     return () => document.removeEventListener('visibilitychange', check)
