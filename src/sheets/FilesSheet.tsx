@@ -9,6 +9,7 @@ import { type Picked, addFiles, patchItem } from '../data/items'
 import { linkFolder } from '../data/linkedFolders'
 import { type Choice, type Match, findMatches } from '../data/matches'
 import { pathOf } from '../data/store'
+import { thisDevice } from '../lib/device'
 import { formatSize, plural } from '../lib/format'
 import { navigate } from '../lib/route'
 import { sendTo, useOnline } from '../lib/send'
@@ -60,7 +61,7 @@ export function FilesSheet({
 
   const savedMessage = () => {
     const updated = (matches ?? []).filter((m) => choices[m.name] !== 'both')
-    if (loose.length || !updated.length) return `${plural(picked.length, 'file')} saved`
+    if (loose.length || !updated.length) return `${plural(picked.length, 'file')} saved on this ${thisDevice}`
     const nothingNew = updated.every((m) => choices[m.name] !== 'replace' && !m.added && !m.changed)
     return nothingNew && updated.length === tops.size ? 'Already up to date' : 'Folder updated'
   }

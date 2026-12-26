@@ -8,6 +8,7 @@ import { FolderSheet } from './FolderSheet'
 import { LinkSheet } from './LinkSheet'
 import { MoveSheet } from './MoveSheet'
 import { SendSheet } from './SendSheet'
+import { StorageSheet } from './StorageSheet'
 import { SyncSheet } from './SyncSheet'
 import type { OpenSheet, SheetState } from './types'
 
@@ -31,6 +32,8 @@ export function Sheets({ sheet, openSheet }: { sheet: SheetState | null; openShe
       return <DeleteSheet {...sheet} openSheet={openSheet} />
     case 'devices':
       return <DevicesSheet {...sheet} openSheet={openSheet} />
+    case 'storage':
+      return <StorageSheet openSheet={openSheet} />
     case 'sync': {
       const item = snap.items.get(sheet.id)
       return item ? <SyncSheet item={item} openSheet={openSheet} /> : null

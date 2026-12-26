@@ -319,3 +319,33 @@ legend {
   border-radius: 14px;
   background: #000;
 }
+
+.storage-line {
+  width: 100%;
+  min-height: 52px;
+  margin-top: 28px;
+  justify-content: flex-start;
+  text-align: left;
+  white-space: normal;
+  font-weight: 400;
+  color: var(--muted);
+}
+.storage-line span {
+  flex: 1;
+}
+.storage-line b {
+  display: inline-block;
+  margin-right: 6px;
+  font-weight: 560;
+  color: var(--ink);
+}
+.where {
+  margin: 0;
+}
+.where dt {
+  font-weight: 620;
+}
+.where dd {
+  margin: 4px 0 18px;
+  color: var(--muted);
+}

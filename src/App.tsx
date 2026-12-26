@@ -8,6 +8,7 @@ import { useArrivalMessages } from './hooks/useArrivalMessages'
 import { useDropAndPaste } from './hooks/useDropAndPaste'
 import { useLaunchActions } from './hooks/useLaunchActions'
 import { useLinkedFolders } from './hooks/useLinkedFolders'
+import { useUpdates } from './hooks/useUpdates'
 import { FolderView } from './screens/FolderView'
 import { Home } from './screens/Home'
 import { NoteEditor } from './screens/NoteEditor'
@@ -32,6 +33,7 @@ export function App() {
   useLaunchActions(openSheet)
   useArrivalMessages()
   useLinkedFolders()
+  useUpdates()
   const dragging = useDropAndPaste(parentId, openSheet)
 
   if (!snap.ready) return null

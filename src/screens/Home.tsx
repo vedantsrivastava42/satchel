@@ -2,6 +2,7 @@ import { Drawer } from '../components/Drawer'
 import { InstallHint } from '../components/InstallHint'
 import { List } from '../components/ItemList'
 import { SortSelect, useSort } from '../components/SortSelect'
+import { StorageLine } from '../components/StorageLine'
 import { useSnap } from '../data/store'
 import type { OpenSheet } from '../sheets/types'
 import { Welcome } from './Welcome'
@@ -24,6 +25,7 @@ export function Home({ openSheet }: { openSheet: OpenSheet }) {
       <>
         <InstallHint />
         <Welcome openSheet={openSheet} />
+        <StorageLine openSheet={openSheet} />
       </>
     )
   return (
@@ -42,6 +44,7 @@ export function Home({ openSheet }: { openSheet: OpenSheet }) {
           {recent.length > 0 && <List title="Recently added" items={recent} openSheet={openSheet} where />}
         </div>
       </div>
+      <StorageLine openSheet={openSheet} />
     </>
   )
 }

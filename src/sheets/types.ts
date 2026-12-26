@@ -11,5 +11,6 @@ export type SheetState =
   | { type: 'send'; ids: string[] }
   | { type: 'delete'; ids: string[] }
   | { type: 'devices'; code?: string }
+  | { type: 'storage' }
 
 export type OpenSheet = (s: SheetState | null) => void

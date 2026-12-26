@@ -5,6 +5,7 @@ Keep PDFs, links and notes in proper folders, and send them straight from laptop
 ## How it works
 
 - **Storage:** everything lives in the browser's own storage (IndexedDB) on each device. The server only delivers the app's static files.
+- **Updates:** when the app comes back into view it checks for a newer build and reloads, unless something is open or being sent (`src/hooks/useUpdates.ts`).
 - **Pairing:** one device shows a QR or 12-character code that works once. Over that connection the two devices agree on a random 256-bit secret, which is what identifies them to each other from then on.
 - **Sending:** files go directly between devices over WebRTC ([Trystero](https://github.com/dmotz/trystero)). Public Nostr relays carry only the encrypted introduction. Items wait in a queue until the other device is open, and a file that is interrupted resumes where it stopped.
 - **Same files again:** files carry a fingerprint of their contents. Adding a folder that is already here offers to add only what's new, replace it or keep both, and a device never receives contents it already holds.

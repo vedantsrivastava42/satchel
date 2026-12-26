@@ -6,6 +6,8 @@ export const isAndroid = /Android/.test(navigator.userAgent)
 
 export const isPhone = isIOS || isAndroid
 
+export const thisDevice = isPhone ? 'phone' : 'laptop'
+
 export const isInstalled = () =>
   matchMedia('(display-mode: standalone)').matches ||
   (navigator as { standalone?: boolean }).standalone === true
