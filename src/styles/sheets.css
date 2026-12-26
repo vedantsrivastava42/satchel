@@ -114,9 +114,9 @@ legend {
 }
 .pictured {
   display: grid;
-  grid-template-columns: minmax(0, 170px) minmax(0, 1fr);
-  align-items: end;
-  gap: 24px;
+  grid-template-columns: minmax(0, 170px) minmax(max-content, 1fr);
+  align-items: start;
+  gap: 20px;
   padding: 4px 0 8px;
 }
 .pictured .cover {

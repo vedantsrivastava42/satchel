@@ -1,13 +1,14 @@
 import { useState } from 'react'
-import { Download, ExternalLink, Send, Trash2 } from 'lucide-react'
+import { Download, ExternalLink, Send, Share2, Trash2 } from 'lucide-react'
 import { Colors } from '../components/Colors'
 import { Cover } from '../components/Cover'
 import { FolderSelect } from '../components/FolderSelect'
 import { Sheet } from '../components/Sheet'
 import { nameOf } from '../data/devices'
 import { moveItems, patchItem } from '../data/items'
+import { thisDevice } from '../lib/device'
 import { formatDate, formatSize } from '../lib/format'
-import { openItem, saveOrShare } from '../lib/open'
+import { canShare, openItem, saveCopy, shareFile } from '../lib/open'
 import { cleanUrl } from '../lib/url'
 import type { OpenSheet } from './types'
 import type { Item } from '../types'
@@ -60,9 +61,15 @@ export function EditSheet({ item, openSheet }: { item: Item; openSheet: OpenShee
             Send
           </button>
           {item.kind === 'file' && (
-            <button onClick={() => void saveOrShare(item)}>
+            <button onClick={() => void saveCopy(item)}>
               <Download size={17} />
-              Save or share
+              Save to {thisDevice}
+            </button>
+          )}
+          {item.kind === 'file' && canShare(item) && (
+            <button onClick={() => void shareFile(item)}>
+              <Share2 size={17} />
+              Share
             </button>
           )}
           <button className="danger" onClick={() => openSheet({ type: 'delete', ids: [item.id] })}>

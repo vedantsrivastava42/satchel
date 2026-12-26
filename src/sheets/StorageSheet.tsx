@@ -16,7 +16,8 @@ export function StorageSheet({ openSheet }: { openSheet: OpenSheet }) {
         </dd>
         <dt>Not in {isPhone ? 'your Files or Downloads' : 'Finder or Downloads'}</dt>
         <dd>
-          To put a copy there, {isPhone ? 'tap' : 'click'} <b>⋯</b> next to a file, then <b>Save or share</b>.
+          To put a copy there, {isPhone ? 'tap' : 'click'} <b>⋯</b> next to a file, then{' '}
+          <b>Save to {thisDevice}</b>.
         </dd>
         <dt>Deleted if you clear this browser's data</dt>
         <dd>
