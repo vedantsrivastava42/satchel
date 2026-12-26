@@ -8,7 +8,7 @@ export const str = (v: unknown, max: number) => (typeof v === 'string' ? v.slice
 
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0)
 
-/** Rebuild an item from the wire field by field, so nothing unexpected is stored. */
+/** Rebuild an item field by field, so nothing unexpected is stored. */
 export function readItem(raw: unknown): Item {
   const r = (raw ?? {}) as Record<string, unknown>
   const id = str(r.id, 64)

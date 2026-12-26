@@ -1,11 +1,11 @@
 import { useEffect } from 'react'
+import { takeShared } from '../actions/takeShared'
 import { useSnap } from '../data/store'
 import { useHash } from '../lib/route'
-import { takeShared } from '../lib/takeShared'
 import type { OpenSheet } from '../sheets/types'
 import { readCode } from '../transfer/pairing'
 
-/** Handle being opened by a pairing link, or by "Share to Satchel" in another Android app. */
+/** Opened by a pairing link, or by "Share to Satchel" on Android. */
 export function useLaunchActions(openSheet: OpenSheet) {
   const { ready } = useSnap()
   const hash = useHash()

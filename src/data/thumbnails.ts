@@ -1,8 +1,8 @@
-import { dbPromise } from './db'
-import { drawThumbnail } from '../lib/thumbnail'
+import { drawThumbnail } from '../lib/drawThumbnail'
 import type { Item } from '../types'
+import { dbPromise } from './db'
 
-/** Kept on this device only. `picture` is null when the file could not be drawn. */
+/** Stays on this device. `picture` is null if it couldn't be drawn. */
 type Saved = { hash?: string; picture: Blob | null }
 
 const urls = new Map<string, string | null>()
@@ -14,10 +14,10 @@ export const thumbnailKey = (id: string) => `thumb:${id}`
 
 export const canDraw = (item: Item) => /^(application\/pdf|image\/)/.test(item.mime ?? '')
 
-/** The picture's address if it has been shown before. */
+/** The picture's address, if already loaded. */
 export const readyThumbnail = (item: Item) => urls.get(keyOf(item))
 
-/** Finds or draws the picture for a file. Drawing happens one file at a time. */
+/** Load or draw a file's picture, one at a time. */
 export async function loadThumbnail(item: Item) {
   const key = keyOf(item)
   if (urls.has(key)) return urls.get(key)!

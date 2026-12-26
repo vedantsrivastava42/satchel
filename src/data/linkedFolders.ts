@@ -1,12 +1,8 @@
-/**
- * Keeping a collection up to date with a real folder on this computer.
- * New and changed files come in. Nothing is ever removed, and a file deleted in Satchel stays deleted.
- * Needs the File System Access API, so Chrome or Edge.
- */
+/** Keeps a collection up to date with a folder on this computer. Files only come in; nothing is removed. */
 import { isHidden, numbered } from '../lib/files'
+import { hashOf } from '../lib/hash'
 import type { Item, Source } from '../types'
 import { dbPromise } from './db'
-import { hashOf } from './hash'
 import { ensureHash, saveNewFile, saveOverFile, type Picked } from './items'
 import type { Entry } from './matches'
 import { changed, getSnap, pathOf } from './store'
@@ -14,11 +10,14 @@ import { ensureDir, filesIn, loadTree, nameTaken, type Tree } from './tree'
 
 export type Check =
   | { state: 'ok'; added: number; updated: number }
-  /** 'ask': the browser wants permission again. 'missing': moved or deleted. 'gone': no longer linked. */
+  /** ask: needs permission. missing: moved or deleted. gone: unlinked. */
   | { state: 'ask' | 'missing' | 'gone' }
+
+const READ = { mode: 'read' } as const
 
 const keyOf = (folderId: string) => `source:${folderId}`
 
+/** Chrome and Edge on a laptop. */
 export const canLink = () => 'showDirectoryPicker' in window
 
 async function readFolder(dir: FileSystemDirectoryHandle, path: string[] = []): Promise<Entry[]> {
@@ -36,10 +35,10 @@ export async function pickedFrom(dir: FileSystemDirectoryHandle): Promise<Picked
   return entries.map(({ file, path }) => ({ file, path: [dir.name, ...path] }))
 }
 
-/** The link that covers this folder: its own, or that of a folder it sits in. */
+/** The link covering this folder: its own, or a parent's. */
 export function sourceFor(folderId: string): Source | undefined {
   const { sources } = getSnap()
-  const linked = pathOf(folderId).findLast((p) => sources.has(p.id))
+  const linked = pathOf(folderId).findLast((folder) => sources.has(folder.id))
   return linked && sources.get(linked.id)
 }
 
@@ -55,41 +54,41 @@ export async function unlinkFolder(folderId: string) {
   await changed()
 }
 
-/** Bring in what is new. `mayAsk` lets the browser show its permission question, which needs a recent tap. */
+/** Bring in what's new. `mayAsk` allows the browser's permission prompt, which needs a recent tap. */
 export function checkSource(folderId: string, mayAsk: boolean): Promise<Check> {
   const run = () => bringInChanges(folderId, mayAsk)
-  // One check at a time per folder, across tabs, so nothing is added twice
+  // One check per folder at a time, across tabs
   return navigator.locks
     ? (navigator.locks.request(`satchel-source-${folderId}`, run) as Promise<Check>)
     : run()
 }
 
-/** Linked folders the browser won't let us read until it has asked again. */
-export async function sourcesToAllow(): Promise<Source[]> {
-  const sources = [...getSnap().sources.values()]
-  const states = await Promise.all(
-    sources.map((s) => s.handle.queryPermission({ mode: 'read' }).catch(() => 'granted')),
-  )
-  return sources.filter((_, i) => states[i] !== 'granted')
-}
-
-/** Check every linked folder. Returns how many files came in. `mayAsk` as in `checkSource`. */
+/** Check every linked folder. Returns how many files came in. */
 export async function checkAllSources(mayAsk = false): Promise<number> {
   let count = 0
   for (const id of getSnap().sources.keys()) {
-    const result = await checkSource(id, mayAsk).catch(() => null)
-    if (result?.state === 'ok') count += result.added + result.updated
+    const check = await checkSource(id, mayAsk).catch(() => null)
+    if (check?.state === 'ok') count += check.added + check.updated
   }
   return count
 }
 
-async function openSource(
+/** Linked folders waiting for permission. */
+export async function sourcesToAllow(): Promise<Source[]> {
+  const sources = [...getSnap().sources.values()]
+  const permissions = await Promise.all(
+    sources.map((source) => source.handle.queryPermission(READ).catch(() => 'granted')),
+  )
+  return sources.filter((_, i) => permissions[i] !== 'granted')
+}
+
+async function readSource(
   handle: FileSystemDirectoryHandle,
   mayAsk: boolean,
 ): Promise<Entry[] | 'ask' | 'missing'> {
   try {
-    let permission = await handle.queryPermission({ mode: 'read' })
-    if (permission === 'prompt' && mayAsk) permission = await handle.requestPermission({ mode: 'read' })
+    let permission = await handle.queryPermission(READ)
+    if (permission === 'prompt' && mayAsk) permission = await handle.requestPermission(READ)
     return permission === 'granted' ? await readFolder(handle) : 'ask'
   } catch (e) {
     return (e as Error).name === 'NotFoundError' ? 'missing' : 'ask'
@@ -100,55 +99,61 @@ async function bringInChanges(folderId: string, mayAsk: boolean): Promise<Check>
   const db = await dbPromise
   const source = (await db.get('kv', keyOf(folderId))) as Source | undefined
   if (!source || !(await db.get('items', folderId))) return { state: 'gone' }
-  const entries = await openSource(source.handle, mayAsk)
+  const entries = await readSource(source.handle, mayAsk)
   if (typeof entries === 'string') return { state: entries }
 
   const tree = await loadTree(folderId, source.dirs)
   const files = { ...source.files }
-  const result = { state: 'ok' as const, added: 0, updated: 0 }
+  const check = { state: 'ok' as const, added: 0, updated: 0 }
 
-  for (const { file, path } of entries) {
-    const key = [...path, file.name].join('/')
+  for (const entry of entries) {
+    const { file } = entry
+    const key = [...entry.path, file.name].join('/')
     const known = files[key]
-    if (known && known.size === file.size && known.mtime === file.lastModified) continue
-
     const stamp = { size: file.size, mtime: file.lastModified }
+    if (known?.size === stamp.size && known.mtime === stamp.mtime) continue
+
     if (known) {
-      const item = tree.items.find((i) => i.id === known.id)
-      if (item && (await ensureHash(item)) !== (await hashOf(file))) {
-        await saveOverFile(item.id, file)
-        result.updated++
-      }
+      if (await updateFile(tree, known.id, file)) check.updated++
       files[key] = { id: known.id, ...stamp }
       continue
     }
 
     const linkedIds = new Set(Object.values(files).map((f) => f.id))
-    let item = await findCopy(tree, file, linkedIds)
-    if (!item) {
-      const dir = await ensureDir(tree, path)
-      item = await saveNewFile(file, dir, numbered(file.name, nameTaken(tree, dir)), { fresh: true })
-      tree.items.push(item)
-      result.added++
-    }
-    files[key] = { id: item.id, ...stamp }
+    const copy = await findCopy(tree, file, linkedIds)
+    if (!copy) check.added++
+    const { id } = copy ?? (await addFile(tree, entry))
+    files[key] = { id, ...stamp }
   }
 
-  // It may have been unlinked while this was running
-  if (await db.get('kv', keyOf(folderId)))
-    await db.put(
-      'kv',
-      { ...source, files, dirs: tree.dirs, checkedAt: Date.now() } satisfies Source,
-      keyOf(folderId),
-    )
+  // It may have been unlinked meanwhile
+  if (await db.get('kv', keyOf(folderId))) {
+    const updated: Source = { ...source, files, dirs: tree.dirs, checkedAt: Date.now() }
+    await db.put('kv', updated, keyOf(folderId))
+  }
   await changed()
-  return result
+  return check
 }
 
-/** A file already in the collection with the same contents, preferring one with the same name. */
-async function findCopy(tree: Tree, file: File, taken: Set<string>): Promise<Item | undefined> {
+/** False if the contents are the same, or it was deleted in Satchel. */
+async function updateFile(tree: Tree, id: string, file: File) {
+  const item = tree.items.find((i) => i.id === id)
+  if (!item || (await ensureHash(item)) === (await hashOf(file))) return false
+  await saveOverFile(id, file)
+  return true
+}
+
+async function addFile(tree: Tree, { file, path }: Entry) {
+  const dir = await ensureDir(tree, path)
+  const item = await saveNewFile(file, dir, numbered(file.name, nameTaken(tree, dir)), { fresh: true })
+  tree.items.push(item)
+  return item
+}
+
+/** An unlinked file with the same contents, preferably the same name. */
+async function findCopy(tree: Tree, file: File, linkedIds: Set<string>): Promise<Item | undefined> {
   const candidates = filesIn(tree)
-    .filter((i) => i.size === file.size && !taken.has(i.id))
+    .filter((i) => i.size === file.size && !linkedIds.has(i.id))
     .sort((a, b) => Number(b.name === file.name) - Number(a.name === file.name))
   for (const item of candidates) if ((await ensureHash(item)) === (await hashOf(file))) return item
   return undefined

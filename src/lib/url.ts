@@ -1,4 +1,4 @@
-/** Only http(s) links are ever stored, so a link can never run code inside the app. */
+/** Only http(s) is allowed, so a link can never run code here. */
 export function cleanUrl(raw: string): string | null {
   const s = raw.trim()
   if (!s || /\s/.test(s)) return null

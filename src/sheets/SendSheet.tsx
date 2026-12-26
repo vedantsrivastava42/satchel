@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react'
-import { Sheet } from '../components/Sheet'
+import { sendTo } from '../actions/send'
+import { Sheet } from '../components/ui/Sheet'
 import { useSnap } from '../data/store'
-import { sendTo, useOnline } from '../lib/send'
+import { useOnline } from '../hooks/useOnline'
 import { DevicesSheet } from './DevicesSheet'
 import type { OpenSheet } from './types'
 

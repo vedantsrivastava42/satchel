@@ -1,50 +1,63 @@
 import { useEffect, useRef, useState } from 'react'
-import { showToast } from '../components/Toaster'
-import { fromDrop, fromInput, handleFromDrop } from '../lib/pick'
+import { fromDrop, fromInput, handleFromDrop } from '../actions/pick'
+import { showToast } from '../components/ui/Toaster'
 import { cleanUrl } from '../lib/url'
 import type { OpenSheet } from '../sheets/types'
 
+const canTake = (e: DragEvent) =>
+  !!e.dataTransfer?.types.some((type) => type === 'Files' || type === 'text/uri-list')
+
+/** Add things by dropping or pasting them anywhere. True while something is being dragged. */
 export function useDropAndPaste(parentId: string | null, openSheet: OpenSheet) {
   const [dragging, setDragging] = useState(false)
   const parent = useRef(parentId)
   parent.current = parentId
+
   useEffect(() => {
-    let depth = 0
-    const has = (e: DragEvent) =>
-      [...(e.dataTransfer?.types ?? [])].some((t) => t === 'Files' || t === 'text/uri-list')
-    const enter = (e: DragEvent) => has(e) && (depth++, setDragging(true))
-    const leave = (e: DragEvent) => has(e) && --depth <= 0 && ((depth = 0), setDragging(false))
-    const over = (e: DragEvent) => has(e) && e.preventDefault()
-    const drop = async (e: DragEvent) => {
-      if (!has(e)) return
+    const listeners = new AbortController()
+    const { signal } = listeners
+    let depth = 0 // dragenter and dragleave also fire for every child
+
+    const onEnter = (e: DragEvent) => {
+      if (!canTake(e)) return
+      depth++
+      setDragging(true)
+    }
+    const onLeave = (e: DragEvent) => {
+      if (!canTake(e) || --depth > 0) return
+      depth = 0
+      setDragging(false)
+    }
+    const onOver = (e: DragEvent) => {
+      if (canTake(e)) e.preventDefault()
+    }
+    const onDrop = async (e: DragEvent) => {
+      if (!canTake(e)) return
       e.preventDefault()
       depth = 0
       setDragging(false)
-      const link = cleanUrl(e.dataTransfer!.getData('text/uri-list').split('\n')[0] ?? '')
-      const [picked, handle] = await Promise.all([fromDrop(e.dataTransfer!), handleFromDrop(e.dataTransfer!)])
+      const data = e.dataTransfer!
+      const url = cleanUrl(data.getData('text/uri-list').split('\n')[0])
+      const [picked, handle] = await Promise.all([fromDrop(data), handleFromDrop(data)])
       if (picked.length) openSheet({ type: 'files', parentId: parent.current, picked, handle })
-      else if (link) openSheet({ type: 'link', parentId: parent.current, url: link })
+      else if (url) openSheet({ type: 'link', parentId: parent.current, url })
       else showToast('That folder is empty')
     }
-    const paste = (e: ClipboardEvent) => {
+    const onPaste = (e: ClipboardEvent) => {
       if ((e.target as HTMLElement).closest?.('input, textarea, dialog')) return
       const files = e.clipboardData?.files
       const url = cleanUrl(e.clipboardData?.getData('text') ?? '')
       if (files?.length) openSheet({ type: 'files', parentId: parent.current, picked: fromInput(files) })
       else if (url) openSheet({ type: 'link', parentId: parent.current, url })
     }
-    addEventListener('dragenter', enter)
-    addEventListener('dragleave', leave)
-    addEventListener('dragover', over)
-    addEventListener('drop', drop)
-    addEventListener('paste', paste)
-    return () => {
-      removeEventListener('dragenter', enter)
-      removeEventListener('dragleave', leave)
-      removeEventListener('dragover', over)
-      removeEventListener('drop', drop)
-      removeEventListener('paste', paste)
-    }
+
+    addEventListener('dragenter', onEnter, { signal })
+    addEventListener('dragleave', onLeave, { signal })
+    addEventListener('dragover', onOver, { signal })
+    addEventListener('drop', onDrop, { signal })
+    addEventListener('paste', onPaste, { signal })
+    return () => listeners.abort()
   }, [openSheet])
+
   return dragging
 }

@@ -6,9 +6,6 @@ export const isAndroid = /Android/.test(navigator.userAgent)
 
 export const isPhone = isIOS || isAndroid
 
-/** Brave on a laptop has folder linking, but behind a setting that is off by default. */
-export const isBraveLaptop = 'brave' in navigator && !isPhone
-
 export const thisDevice = isPhone ? 'phone' : 'laptop'
 
 export const isInstalled = () =>

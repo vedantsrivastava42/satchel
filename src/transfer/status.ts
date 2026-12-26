@@ -1,35 +1,39 @@
-import { useSyncExternalStore } from 'react'
+import { createStore } from '../lib/createStore'
 import type { Item } from '../types'
 
-export type Progress = { name: string; done: number; total: number }
+type Progress = { name: string; done: number; total: number }
 
-export type LinkState = { online: boolean; sending?: Progress; receiving?: Progress; error?: string }
+type LinkState = { online: boolean; sending?: Progress; receiving?: Progress; error?: string }
 
+/** `elsewhere`: another tab holds the connections. */
 type NetState = { links: Record<string, LinkState>; elsewhere: boolean }
 
-export let state: NetState = { links: {}, elsewhere: false }
+export const {
+  get: getNet,
+  set: setNet,
+  use: useNet,
+} = createStore<NetState>({ links: {}, elsewhere: false })
 
-const subs = new Set<() => void>()
-
-export const setState = (s: NetState) => {
-  state = s
-  for (const f of subs) f()
+export function setLink(id: string, patch: Partial<LinkState>) {
+  const net = getNet()
+  const link = { ...(net.links[id] ?? { online: false }), ...patch }
+  setNet({ ...net, links: { ...net.links, [id]: link } })
 }
 
-export const setLink = (id: string, patch: Partial<LinkState>) =>
-  setState({
-    ...state,
-    links: { ...state.links, [id]: { ...(state.links[id] ?? { online: false }), ...patch } },
-  })
-
-export const useNet = () =>
-  useSyncExternalStore(
-    (f) => (subs.add(f), () => void subs.delete(f)),
-    () => state,
-  )
+export function removeLink(id: string) {
+  const { [id]: _removed, ...links } = getNet().links
+  setNet({ ...getNet(), links })
+}
 
 type Arrival = { device: string; item: Item }
 
-export const arrivalSubs = new Set<(a: Arrival) => void>()
+const arrivalListeners = new Set<(arrival: Arrival) => void>()
 
-export const onArrival = (f: (a: Arrival) => void) => (arrivalSubs.add(f), () => void arrivalSubs.delete(f))
+export const announceArrival = (arrival: Arrival) => {
+  for (const listener of arrivalListeners) listener(arrival)
+}
+
+export const onArrival = (listener: (arrival: Arrival) => void) => {
+  arrivalListeners.add(listener)
+  return () => void arrivalListeners.delete(listener)
+}

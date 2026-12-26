@@ -1,13 +1,13 @@
-/** Staying connected to paired devices. See the README for how pairing and sending work. */
+/** Stays connected to paired devices. */
 import { joinRoom } from 'trystero'
 import { queueSend, saveDevice } from '../data/devices'
 import { descendants, getSnap, ready, subscribe } from '../data/store'
+import type { Device } from '../types'
 import { str } from './readItem'
 import { dropOldPartials, receive } from './receive'
 import { APP_ID, BLOCKED, type Link, roomName, sleep } from './room'
 import { pump } from './send'
-import { setLink, setState, state } from './status'
-import type { Device } from '../types'
+import { getNet, removeLink, setLink, setNet } from './status'
 
 const links = new Map<string, Link>()
 
@@ -61,22 +61,21 @@ async function disconnect(id: string) {
   link.closed = true
   setPeer(link, null)
   links.delete(id)
-  const { [id]: _gone, ...rest } = state.links
-  setState({ ...state, links: rest })
+  removeLink(id)
   await link.room.leave().catch(() => {})
 }
 
-/** Folders set to sync: queue whatever their devices don't have yet. */
+/** Queue what synced folders' devices don't have yet. */
 async function queueSynced() {
   const { items, devices, outbox } = getSnap()
   const queued = new Set(outbox.map((o) => o.key))
   for (const folder of items.values())
-    for (const d of folder.syncTo ?? []) {
-      if (!devices.some((x) => x.id === d)) continue
+    for (const deviceId of folder.syncTo ?? []) {
+      if (!devices.some((d) => d.id === deviceId)) continue
       const due = [folder, ...descendants(folder.id)]
-        .filter((i) => (i.sentTo?.[d] ?? 0) < i.updatedAt && !queued.has(`${d}:${i.id}`))
+        .filter((i) => (i.sentTo?.[deviceId] ?? 0) < i.updatedAt && !queued.has(`${deviceId}:${i.id}`))
         .map((i) => i.id)
-      if (due.length) await queueSend(due, d, true)
+      if (due.length) await queueSend(due, deviceId, true)
     }
 }
 
@@ -86,11 +85,12 @@ async function matchPairedDevices() {
     if (devices.find((d) => d.id === id)?.secret !== link.device.secret) await disconnect(id)
   for (const device of devices) if (!links.has(device.id)) await connect(device)
   await queueSynced()
-  for (const link of links.values()) if (link.peer && !state.links[link.device.id]?.error) void pump(link)
+  for (const link of links.values()) if (link.peer && !getNet().links[link.device.id]?.error) void pump(link)
 }
 
 let syncing = Promise.resolve()
-/** Make the open connections match the paired devices, and start on anything queued. One run at a time. */
+
+/** Match connections to paired devices and send what's queued. One run at a time. */
 function sync() {
   syncing = syncing.then(matchPairedDevices).catch(() => {})
   return syncing
@@ -111,7 +111,7 @@ async function isAlive(link: Link) {
   return Promise.race([answered, sleep(2500).then(() => false)])
 }
 
-/** Phones freeze connections in the background. On return, check each one and rebuild the dead ones. */
+/** Phones freeze connections in the background, so rebuild dead ones on return. */
 async function recheck() {
   await Promise.all(
     [...links.values()].map(async (link) => {
@@ -136,24 +136,24 @@ function watchForWakeUps() {
 }
 
 async function run() {
-  setState({ ...state, elsewhere: false })
+  setNet({ ...getNet(), elsewhere: false })
   await dropOldPartials()
   subscribe(() => void sync())
   void sync()
   watchForWakeUps()
 }
 
-/** Call once, when the app loads. Only one tab holds the connections; another takes over when it closes. */
+/** Only one tab holds the connections. When it closes, another takes over. */
 export async function startConnections() {
   await ready
   if (!navigator.locks) return run()
   let inCharge = false
   setTimeout(() => {
-    if (!inCharge) setState({ ...state, elsewhere: true })
+    if (!inCharge) setNet({ ...getNet(), elsewhere: true })
   }, 800)
   void navigator.locks.request('satchel-net', async () => {
     inCharge = true
     await run()
-    await new Promise(() => {}) // hold the lock until this tab closes
+    await new Promise(() => {}) // hold until this tab closes
   })
 }

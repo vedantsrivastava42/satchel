@@ -1,9 +1,9 @@
-import { dbPromise } from './db'
-import { hashOf } from './hash'
-import { thumbnailKey } from './thumbnails'
-import { changed, descendants, getSnap, pathOf } from './store'
 import { mimeFor, numbered } from '../lib/files'
+import { hashOf } from '../lib/hash'
 import type { Item } from '../types'
+import { dbPromise } from './db'
+import { changed, descendants, getSnap, pathOf } from './store'
+import { thumbnailKey } from './thumbnails'
 
 export const COLORS = ['marigold', 'coral', 'sage', 'sky', 'lilac', 'mint', 'sand'] as const
 
@@ -14,7 +14,7 @@ export const getFile = async (item: Item) => {
   return blob ? new File([blob], item.name, { type: item.mime }) : null
 }
 
-/** Ask the browser not to clear our storage when the device runs low on space. */
+/** Ask the browser to keep our files when space runs low. */
 export const keepStorage = () => void navigator.storage?.persist?.().catch(() => {})
 
 export async function putItem(item: Item) {
@@ -22,16 +22,23 @@ export async function putItem(item: Item) {
   await changed()
 }
 
+/** Change some fields. `touch` counts it as an edit, so it syncs. */
 export async function patchItem(id: string, patch: Partial<Item>, touch = true) {
   const tx = (await dbPromise).transaction('items', 'readwrite')
-  const cur = await tx.store.get(id)
-  if (cur) await tx.store.put({ ...cur, ...patch, updatedAt: touch ? Date.now() : cur.updatedAt })
+  const item = await tx.store.get(id)
+  if (item) await tx.store.put({ ...item, ...patch, updatedAt: touch ? Date.now() : item.updatedAt })
   await tx.done
   await changed()
 }
 
+/** These ids, plus everything inside them. */
+export const withContents = (ids: string[]) => [
+  ...new Set(ids.flatMap((id) => [id, ...descendants(id).map((item) => item.id)])),
+]
+
+/** Delete for good, with everything inside. */
 export async function removeItems(ids: string[]) {
-  const all = new Set(ids.flatMap((id) => [id, ...descendants(id).map((d) => d.id)]))
+  const all = new Set(withContents(ids))
   const tx = (await dbPromise).transaction(['items', 'blobs', 'outbox', 'kv'], 'readwrite')
   for (const id of all) {
     void tx.objectStore('kv').delete(`source:${id}`)
@@ -46,27 +53,31 @@ export async function removeItems(ids: string[]) {
 }
 
 export async function moveItems(ids: string[], parentId: string | null) {
-  const blocked = new Set(pathOf(parentId).map((p) => p.id)) // a folder cannot go inside itself
+  const blocked = new Set(pathOf(parentId).map((p) => p.id)) // a folder can't go inside itself
   const tx = (await dbPromise).transaction('items', 'readwrite')
   for (const id of ids) {
-    const it = await tx.store.get(id)
-    if (it && !blocked.has(id)) await tx.store.put({ ...it, parentId })
+    const item = await tx.store.get(id)
+    if (item && !blocked.has(id)) await tx.store.put({ ...item, parentId })
   }
   await tx.done
   await changed()
 }
 
-export const nextColor = () =>
-  COLORS[(getSnap().children.get(null) ?? []).filter((i) => i.kind === 'folder').length % COLORS.length]
-
-export function makeItem(p: Pick<Item, 'kind' | 'parentId' | 'name'> & Partial<Item>): Item {
-  const now = Date.now()
-  return { id: newId(), note: '', createdAt: now, updatedAt: now, ...p }
+/** Collections take the colours in turn. */
+export function nextColor() {
+  const collections = (getSnap().children.get(null) ?? []).filter((i) => i.kind === 'folder')
+  return COLORS[collections.length % COLORS.length]
 }
 
+export function makeItem(fields: Pick<Item, 'kind' | 'parentId' | 'name'> & Partial<Item>): Item {
+  const now = Date.now()
+  return { id: newId(), note: '', createdAt: now, updatedAt: now, ...fields }
+}
+
+/** A chosen file, with the folders it was in. */
 export type Picked = { file: File; path: string[] }
 
-/** The contents' fingerprint, worked out and remembered if this file doesn't have one yet. */
+/** The file's fingerprint, worked out if it's missing. */
 export async function ensureHash(item: Item): Promise<string | undefined> {
   if (item.hash) return item.hash
   const db = await dbPromise
@@ -74,13 +85,13 @@ export async function ensureHash(item: Item): Promise<string | undefined> {
   if (!blob) return undefined
   const hash = await hashOf(blob)
   const tx = db.transaction('items', 'readwrite')
-  const cur = await tx.store.get(item.id)
-  if (cur && !cur.hash && cur.size === blob.size) await tx.store.put({ ...cur, hash })
+  const current = await tx.store.get(item.id)
+  if (current && !current.hash && current.size === blob.size) await tx.store.put({ ...current, hash })
   await tx.done
   return hash
 }
 
-/** Store a file and its contents as a new item. */
+/** Store a new file. */
 export async function saveNewFile(
   file: File,
   parentId: string | null,
@@ -104,7 +115,7 @@ export async function saveNewFile(
   return item
 }
 
-/** Give an existing file new contents. It keeps its place, name and description. */
+/** Replace a file's contents. Its place, name and note stay. */
 export async function saveOverFile(id: string, file: File) {
   const hash = await hashOf(file)
   const tx = (await dbPromise).transaction(['items', 'blobs'], 'readwrite')
@@ -116,10 +127,7 @@ export async function saveOverFile(id: string, file: File) {
   await tx.done
 }
 
-/**
- * Save loose files into a folder. An identical file that is already there is reused;
- * a different one with the same name gets a number. Returns the ids to send.
- */
+/** Save loose files, reusing identical ones. Returns their ids. */
 export async function addFiles(files: File[], parentId: string | null, note = ''): Promise<string[]> {
   const ids: string[] = []
   const siblings = [...(getSnap().children.get(parentId) ?? [])]

@@ -1,17 +1,16 @@
-/** Working out whether a folder being added is already here, by contents rather than by name. */
+/** Works out if a folder being added is already here, by its contents. */
+import { hashOf } from '../lib/hash'
 import type { Item } from '../types'
-import { hashOf } from './hash'
 import { ensureHash, type Picked } from './items'
 import { descendants, getSnap, pathOf } from './store'
 
-/** A file on its way in, with the sub-folders it sits in below the folder that was picked. */
+/** A file, with its sub-folders below the picked folder. */
 export type Entry = { file: File; path: string[] }
 
 /** What to do with a folder that is already here. */
 export type Choice = 'merge' | 'replace' | 'both'
 
 export type Match = {
-  /** Name of the folder being added. */
   name: string
   /** The folder that is already here. */
   folder: Item
@@ -19,10 +18,11 @@ export type Match = {
   added: number
   /** Same name, different contents. */
   changed: number
-  /** Files in the existing folder that the new one doesn't have. */
+  /** Only in the existing folder. */
   extra: number
 }
 
+/** Group picked files by their top folder. */
 export function entriesByFolder(picked: Picked[]) {
   const folders = new Map<string, Entry[]>()
   for (const { file, path } of picked) {
@@ -44,9 +44,10 @@ function pathBelow(item: Item, folderId: string) {
     .map((p) => p.name)
     .join('/')
 }
+
 const pathOfEntry = (e: Entry) => [...e.path, e.file.name].join('/')
 
-/** For each entry, the files already here with the same contents. Only files of equal size are read. */
+/** Files already here with the same contents, for each entry. */
 async function findCopies(entries: Entry[]) {
   const files = [...getSnap().items.values()].filter((i) => i.kind === 'file')
   const copies = new Map<Entry, Item[]>()
@@ -60,11 +61,11 @@ async function findCopies(entries: Entry[]) {
   return copies
 }
 
-/** The folder that shares the most with these entries, if they share at least half of either side. */
+/** The folder sharing the most files, if at least half match. */
 function closestFolder(entries: Entry[], copies: Map<Entry, Item[]>) {
   const scores = new Map<string, { same: number; samePlace: number }>()
   for (const entry of entries) {
-    const holders = new Map<string, boolean>() // folder id -> is the copy at the same path in it?
+    const holders = new Map<string, boolean>() // folder id -> is it at the same path?
     for (const copy of copies.get(entry)!)
       for (const { id } of pathOf(copy.parentId))
         holders.set(id, holders.get(id) || pathBelow(copy, id) === pathOfEntry(entry))
@@ -98,7 +99,7 @@ function compare(name: string, folder: Item, entries: Entry[], copies: Map<Entry
   return match
 }
 
-/** Find picked folders that are already here: anywhere with the same contents, or by name in this parent. */
+/** Find picked folders that are already here, by contents or by name. */
 export async function findMatches(picked: Picked[], parentId: string | null): Promise<Match[]> {
   const matches: Match[] = []
   for (const [name, entries] of entriesByFolder(picked)) {

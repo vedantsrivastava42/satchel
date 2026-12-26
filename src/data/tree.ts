@@ -2,11 +2,11 @@ import type { Item } from '../types'
 import { dbPromise } from './db'
 import { makeItem } from './items'
 
-/** A working copy of the library while many files are being filed under one folder. */
+/** A working copy of the library, for filing many files at once. */
 export type Tree = {
   rootId: string
   items: Item[]
-  /** Folder ids by path below the root, such as "Week 1/Day 2". The root itself is "". */
+  /** Folder ids by path, such as "Week 1/Day 2". The root is "". */
   dirs: Record<string, string>
 }
 
@@ -14,7 +14,7 @@ export async function loadTree(rootId: string, dirs: Record<string, string> = {}
   return { rootId, items: await (await dbPromise).getAll('items'), dirs: { ...dirs, '': rootId } }
 }
 
-/** The id of the sub-folder at this path, creating whatever is missing. */
+/** The folder at this path, created if missing. */
 export async function ensureDir(tree: Tree, path: string[]): Promise<string> {
   let parentId = tree.rootId
   for (const [depth, name] of path.entries()) {

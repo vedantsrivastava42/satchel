@@ -1,17 +1,17 @@
 import { useState } from 'react'
 import { Download, ExternalLink, Send, Share2, Trash2 } from 'lucide-react'
-import { Colors } from '../components/Colors'
-import { Cover } from '../components/Cover'
-import { FolderSelect } from '../components/FolderSelect'
-import { Sheet } from '../components/Sheet'
+import { canShare, openItem, saveCopy, shareFile } from '../actions/open'
+import { Cover } from '../components/library/Cover'
+import { Colors } from '../components/ui/Colors'
+import { FolderSelect } from '../components/ui/FolderSelect'
+import { Sheet } from '../components/ui/Sheet'
 import { nameOf } from '../data/devices'
 import { moveItems, patchItem } from '../data/items'
 import { thisDevice } from '../lib/device'
 import { formatDate, formatSize } from '../lib/format'
-import { canShare, openItem, saveCopy, shareFile } from '../lib/open'
 import { cleanUrl } from '../lib/url'
-import type { OpenSheet } from './types'
 import type { Item } from '../types'
+import type { OpenSheet } from './types'
 
 export function EditSheet({ item, openSheet }: { item: Item; openSheet: OpenSheet }) {
   const [name, setName] = useState(item.name)

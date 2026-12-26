@@ -1,4 +1,4 @@
-// Three jobs: work offline, open saved files at /open/<id>/<name>, and receive "Share to Satchel" on Android.
+// Works offline, opens saved files at /open/<id>/<name>, and receives Android shares.
 const SHELL = 'satchel-shell-v1'
 const SHARED = 'satchel-shared'
 
@@ -43,7 +43,7 @@ async function pageFirst(req) {
     if (!res.ok) return (await cache.match('/')) ?? res
     const html = await res.clone().text()
     await cache.put('/', res.clone())
-    // Forget builds the current page no longer uses, except files it loads later on.
+    // Forget older builds
     const keep = new Set([...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((m) => m[1]))
     const old = (await cache.keys()).filter((r) => {
       const p = new URL(r.url).pathname
@@ -79,10 +79,11 @@ async function takeShare(req) {
   return Response.redirect('/?shared=1', 303)
 }
 
+/** The item and its contents. */
 function read(id) {
   return new Promise((resolve, reject) => {
     const open = indexedDB.open('satchel')
-    open.onupgradeneeded = () => open.transaction.abort() // nothing saved yet: do not create an empty database
+    open.onupgradeneeded = () => open.transaction.abort() // don't create an empty database
     open.onerror = () => resolve([])
     open.onsuccess = () => {
       const db = open.result
@@ -109,8 +110,7 @@ async function openFile(req, url) {
     'accept-ranges': 'bytes',
     'cache-control': 'no-store',
   }
-  // A saved web page may run its own scripts, but walled off from this app's storage.
-  // The browser's PDF viewer does not work inside a sandbox and does not need one.
+  // Saved web pages can't reach our storage. PDF viewers don't work sandboxed.
   if (type !== 'application/pdf')
     headers['content-security-policy'] = 'sandbox allow-scripts allow-popups allow-forms allow-modals'
 

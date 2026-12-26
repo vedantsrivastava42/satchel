@@ -1,10 +1,10 @@
 import { useEffect } from 'react'
-import { showToast } from '../components/Toaster'
+import { showToast } from '../components/ui/Toaster'
 import { checkAllSources } from '../data/linkedFolders'
 import { getSnap, useSnap } from '../data/store'
 import { plural } from '../lib/format'
 
-/** Look for new files in linked folders on opening the app and on coming back to it. */
+/** Check linked folders when the app opens or comes back into view. */
 export function useLinkedFolders() {
   const { ready } = useSnap()
   useEffect(() => {

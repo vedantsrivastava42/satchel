@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useSnap } from '../data/store'
 
-/** Which paired devices to send to. Remembers the last choice on this device. */
+/** Tick boxes for where to send. Remembers the last choice. */
 export function useSendTo() {
   const { devices } = useSnap()
   const [off, setOff] = useState<string[]>(() => {

@@ -1,13 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import { Ellipsis, Send } from 'lucide-react'
-import { Crumbs } from '../components/Crumbs'
-import { FolderSelect } from '../components/FolderSelect'
-import { Formatted, plain } from '../components/Formatted'
+import { sendTo } from '../actions/send'
+import { Crumbs } from '../components/ui/Crumbs'
+import { FolderSelect } from '../components/ui/FolderSelect'
+import { Formatted } from '../components/ui/Formatted'
 import { moveItems, patchItem, removeItems } from '../data/items'
 import { getSnap, useSnap } from '../data/store'
-import { sendTo, useOnline } from '../lib/send'
+import { useOnline } from '../hooks/useOnline'
+import { plainText } from '../lib/plainText'
 import type { OpenSheet } from '../sheets/types'
 import type { Item } from '../types'
+
+const textOf = (name: string, body = '') => `${name}\0${body}`
 
 export function NoteEditor({ note, openSheet }: { note: Item; openSheet: OpenSheet }) {
   const { devices } = useSnap()
@@ -15,47 +19,48 @@ export function NoteEditor({ note, openSheet }: { note: Item; openSheet: OpenShe
   const [name, setName] = useState(note.name)
   const [body, setBody] = useState(note.body ?? '')
   const [editing, setEditing] = useState(!note.body)
-  const latest = useRef({
-    name,
-    body,
-    saved: `${note.name}\0${note.body ?? ''}`,
-    stored: `${note.name}\0${note.body ?? ''}`,
-  })
+  /** saved: what was typed at the last save. stored: what that save wrote. */
+  const original = textOf(note.name, note.body)
+  const latest = useRef({ name, body, saved: original, stored: original })
   latest.current.name = name
   latest.current.body = body
 
   const save = async () => {
-    const l = latest.current
-    const now = `${l.name}\0${l.body}`
-    if (now === l.saved) return
-    l.saved = now
-    const title = l.name.trim() || plain(l.body).slice(0, 60)
-    l.stored = `${title}\0${l.body}`
-    await patchItem(note.id, { name: title, body: l.body })
+    const draft = latest.current
+    const typed = textOf(draft.name, draft.body)
+    if (typed === draft.saved) return
+    draft.saved = typed
+    const title = draft.name.trim() || plainText(draft.body).slice(0, 60)
+    draft.stored = textOf(title, draft.body)
+    await patchItem(note.id, { name: title, body: draft.body })
   }
   useEffect(() => {
     const t = setTimeout(() => void save(), 500)
     return () => clearTimeout(t)
   }, [name, body])
   useEffect(() => {
-    const hide = () => void save()
-    document.addEventListener('visibilitychange', hide)
+    const saveNow = () => void save()
+    document.addEventListener('visibilitychange', saveNow)
     return () => {
-      document.removeEventListener('visibilitychange', hide)
-      const l = latest.current
-      if (!l.name.trim() && !l.body.trim() && getSnap().items.has(note.id))
-        void removeItems([note.id]) // never written in
+      document.removeEventListener('visibilitychange', saveNow)
+      const empty = !latest.current.name.trim() && !latest.current.body.trim()
+      if (empty && getSnap().items.has(note.id)) void removeItems([note.id])
       else void save()
     }
   }, [])
-  // A newer copy arrived from another device while this was open for reading
+  // Show a newer copy that arrives while reading
   useEffect(() => {
-    const incoming = `${note.name}\0${note.body ?? ''}`
+    const incoming = textOf(note.name, note.body)
     if (editing || incoming === latest.current.stored) return
     setName(note.name)
     setBody(note.body ?? '')
     latest.current.saved = latest.current.stored = incoming
   }, [note.updatedAt])
+  const send = async () => {
+    await save()
+    if (devices.length === 1) await sendTo([note.id], [devices[0].id], online)
+    else openSheet({ type: 'send', ids: [note.id] })
+  }
 
   return (
     <article className="note">
@@ -70,15 +75,7 @@ export function NoteEditor({ note, openSheet }: { note: Item; openSheet: OpenShe
         />
         <div className="row-actions">
           <button onClick={() => setEditing(!editing)}>{editing ? 'Done' : 'Edit'}</button>
-          <button
-            onClick={() =>
-              void save().then(() =>
-                devices.length === 1
-                  ? sendTo([note.id], [devices[0].id], online)
-                  : openSheet({ type: 'send', ids: [note.id] }),
-              )
-            }
-          >
+          <button onClick={() => void send()}>
             <Send size={17} />
             Send
           </button>

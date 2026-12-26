@@ -9,7 +9,7 @@ export const SORTS = {
 
 export type Sort = keyof typeof SORTS
 
-/** Folders always come before files; within each, the chosen order. */
+/** Folders first, then the chosen order. */
 export function sorter(sort: Sort, activity: Map<string, number>) {
   const name = (a: Item, b: Item) =>
     a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })

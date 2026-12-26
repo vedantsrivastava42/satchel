@@ -1,31 +1,23 @@
-import type { MessageAction, RequestAction, Room } from 'trystero'
-import { hex } from '../data/hash'
-import type { Device } from '../types'
-
 /**
- * Device-to-device transfer.
- *
- * Two paired devices share a random 256-bit secret. Each secret names one private room, and only a
- * device that holds the secret can find or join it. Public relays carry nothing but the encrypted
- * introduction; files then go straight from one device to the other.
- *
- * There is deliberately no "list" or "fetch" message: a paired device can hand you things, but it
- * cannot look at or ask for what you have.
+ * Paired devices share a random secret that names their private room.
+ * There is no "list" or "fetch" message: a device can send you things, never ask for yours.
  */
+import type { MessageAction, RequestAction, Room } from 'trystero'
+import { hex } from '../lib/hash'
+import type { Device } from '../types'
 
 export const APP_ID = 'satchel-v1'
 
+/** Bytes per message. */
 export const CHUNK = 256 * 1024
 
+/** Chunks in flight at once. */
 export const WINDOW = 8
 
-export const roomName = async (prefix: string, secret: string) =>
-  prefix +
-  hex(
-    new Uint8Array(
-      await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`satchel:${prefix}:${secret}`)),
-    ),
-  ).slice(0, 40)
+export async function roomName(prefix: string, secret: string) {
+  const text = new TextEncoder().encode(`satchel:${prefix}:${secret}`)
+  return prefix + hex(await crypto.subtle.digest('SHA-256', text)).slice(0, 40)
+}
 
 export const BLOCKED =
   "The devices found each other, but this network blocks a direct connection. Put both on the same Wi-Fi or on your phone's hotspot."
@@ -38,6 +30,7 @@ export type Offer = { item: unknown; path: unknown[] }
 
 export type OfferReply = { need: boolean; from: number }
 
+/** An open connection to a paired device. */
 export type Link = {
   device: Device
   room: Room

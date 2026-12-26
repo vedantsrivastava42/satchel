@@ -1,14 +1,14 @@
-import { dbPromise } from './db'
-import { keepStorage } from './items'
-import { changed, descendants, getSnap } from './store'
 import { guessDeviceName } from '../lib/device'
 import type { Device } from '../types'
+import { dbPromise } from './db'
+import { keepStorage, withContents } from './items'
+import { changed, getSnap } from './store'
 
-/** Queue things for a device. Folders bring everything inside them. `onlyNew` skips what it already has. */
+/** Queue things for a device, folders with everything inside. `onlyNew` skips what it has. */
 export async function queueSend(ids: string[], deviceId: string, onlyNew = false) {
-  const list = [...new Set(ids.flatMap((id) => [id, ...descendants(id).map((d) => d.id)]))].filter((id) => {
-    const it = getSnap().items.get(id)
-    return it && !(onlyNew && (it.sentTo?.[deviceId] ?? 0) >= it.updatedAt)
+  const list = withContents(ids).filter((id) => {
+    const item = getSnap().items.get(id)
+    return item && !(onlyNew && (item.sentTo?.[deviceId] ?? 0) >= item.updatedAt)
   })
   if (!list.length) return 0
   const tx = (await dbPromise).transaction('outbox', 'readwrite')
@@ -26,8 +26,8 @@ export async function clearOutbox(deviceId: string) {
   await changed()
 }
 
-export async function saveDevice(d: Device) {
-  await (await dbPromise).put('devices', d)
+export async function saveDevice(device: Device) {
+  await (await dbPromise).put('devices', device)
   keepStorage()
   await changed()
 }
@@ -39,9 +39,8 @@ export async function forgetDevice(id: string) {
 }
 
 export async function renameSelf(name: string) {
-  await (
-    await dbPromise
-  ).put('kv', { ...getSnap().self, name: name.trim().slice(0, 40) || guessDeviceName() }, 'self')
+  const self = { ...getSnap().self, name: name.trim().slice(0, 40) || guessDeviceName() }
+  await (await dbPromise).put('kv', self, 'self')
   await changed()
 }
 

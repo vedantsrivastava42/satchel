@@ -1,11 +1,11 @@
-import { Sheet } from '../components/Sheet'
-import { showToast } from '../components/Toaster'
+import { Sheet } from '../components/ui/Sheet'
+import { showToast } from '../components/ui/Toaster'
 import { removeItems } from '../data/items'
 import { descendants, useSnap } from '../data/store'
 import { plural } from '../lib/format'
 import { navigate } from '../lib/route'
-import type { OpenSheet } from './types'
 import type { Item } from '../types'
+import type { OpenSheet } from './types'
 
 export function DeleteSheet({ ids, openSheet }: { ids: string[]; openSheet: OpenSheet }) {
   const snap = useSnap()

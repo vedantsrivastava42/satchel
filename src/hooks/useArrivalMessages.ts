@@ -1,12 +1,12 @@
 import { useEffect } from 'react'
-import { showToast } from '../components/Toaster'
+import { showToast } from '../components/ui/Toaster'
 import { getSnap } from '../data/store'
 import { plural } from '../lib/format'
 import { navigate } from '../lib/route'
 import { onArrival } from '../transfer/status'
 import type { Item } from '../types'
 
-/** Say what arrived from another device. Things come one by one, so they are reported together. */
+/** Say what arrived, as one message per batch. */
 export function useArrivalMessages() {
   useEffect(() => {
     let batch: Item[] = []

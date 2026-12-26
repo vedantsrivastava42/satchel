@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { Colors } from '../components/Colors'
-import { Sheet } from '../components/Sheet'
+import { Colors } from '../components/ui/Colors'
+import { Sheet } from '../components/ui/Sheet'
 import { makeItem, nextColor, putItem } from '../data/items'
 import { navigate } from '../lib/route'
 import type { OpenSheet } from './types'

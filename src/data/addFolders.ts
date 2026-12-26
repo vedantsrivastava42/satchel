@@ -1,7 +1,7 @@
 import { numbered } from '../lib/files'
+import { hashOf } from '../lib/hash'
 import type { Item } from '../types'
 import { dbPromise } from './db'
-import { hashOf } from './hash'
 import {
   ensureHash,
   keepStorage,
@@ -16,10 +16,7 @@ import { entriesByFolder, type Choice, type Entry, type Match } from './matches'
 import { changed, descendants, getSnap } from './store'
 import { ensureDir, filesIn, loadTree, nameTaken } from './tree'
 
-/**
- * Save picked folders. A folder that was already here follows the choice made for it.
- * Returns the id each picked folder ended up as, by name.
- */
+/** Save picked folders, following the choice made for ones already here. Returns ids by name. */
 export async function addFolders(
   picked: Picked[],
   parentId: string | null,
@@ -54,7 +51,7 @@ async function addNewFolder(wanted: string, parentId: string | null, entries: En
   return folder.id
 }
 
-/** Save every entry as a new file. A name that is taken gets a number. */
+/** Save every entry as a new file. */
 async function saveAll(rootId: string, entries: Entry[]) {
   const tree = await loadTree(rootId)
   for (const { file, path } of entries) {
@@ -78,7 +75,7 @@ async function mergeInto(rootId: string, entries: Entry[]) {
   await saveAll(rootId, missing)
 }
 
-/** Make the folder hold exactly these files, reusing every copy that is already in it. */
+/** Make the folder hold exactly these files, reusing what's there. */
 async function replaceWith(rootId: string, entries: Entry[]) {
   const tree = await loadTree(rootId)
   const existing = filesIn(tree)
@@ -86,7 +83,7 @@ async function replaceWith(rootId: string, entries: Entry[]) {
   const itemAt = (dir: string, name: string) =>
     existing.find((i) => i.parentId === dir && i.name === name && !kept.has(i.id))
 
-  // Files that haven't changed keep their item first, so an identical copy elsewhere can't take it
+  // Unchanged files first, so a copy elsewhere can't take their place
   const rest: (Entry & { dir: string })[] = []
   for (const entry of entries) {
     const dir = await ensureDir(tree, entry.path)
@@ -100,13 +97,8 @@ async function replaceWith(rootId: string, entries: Entry[]) {
     const outdated = itemAt(dir, file.name)
     if (moved) {
       kept.add(moved.id)
-      const renamed = {
-        ...moved,
-        hash: await hashOf(file),
-        parentId: dir,
-        name: file.name,
-        updatedAt: Date.now(),
-      }
+      const hash = await hashOf(file)
+      const renamed = { ...moved, hash, parentId: dir, name: file.name, updatedAt: Date.now() }
       await (await dbPromise).put('items', renamed)
     } else if (outdated) {
       kept.add(outdated.id)
@@ -121,6 +113,7 @@ async function replaceWith(rootId: string, entries: Entry[]) {
   await removeEmptyFolders(rootId)
 }
 
+/** An existing file with these contents that isn't used yet. */
 async function findUnused(items: Item[], used: Set<string>, file: File) {
   for (const item of items) if (!used.has(item.id) && (await sameContents(item, file))) return item
   return undefined

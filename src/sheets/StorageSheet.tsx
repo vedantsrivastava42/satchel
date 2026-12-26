@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Sheet } from '../components/Sheet'
+import { Sheet } from '../components/ui/Sheet'
 import { isPhone, thisDevice } from '../lib/device'
 import type { OpenSheet } from './types'
 

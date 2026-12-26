@@ -1,20 +1,22 @@
 import { useEffect, useState } from 'react'
-import { BraveHelp } from '../components/BraveHelp'
-import { FolderSelect } from '../components/FolderSelect'
-import { Sheet } from '../components/Sheet'
-import { showToast } from '../components/Toaster'
-import { useSendTo } from '../hooks/useSendTo'
+import { sendTo } from '../actions/send'
+import { FolderSelect } from '../components/ui/FolderSelect'
+import { Sheet } from '../components/ui/Sheet'
+import { showToast } from '../components/ui/Toaster'
 import { addFolders } from '../data/addFolders'
 import { nameOf } from '../data/devices'
 import { type Picked, addFiles, patchItem } from '../data/items'
 import { canLink, linkFolder } from '../data/linkedFolders'
 import { type Choice, type Match, findMatches } from '../data/matches'
 import { pathOf } from '../data/store'
-import { isBraveLaptop, thisDevice } from '../lib/device'
-import { formatSize, plural } from '../lib/format'
+import { useOnline } from '../hooks/useOnline'
+import { useSendTo } from '../hooks/useSendTo'
+import { isPhone, thisDevice } from '../lib/device'
+import { plural } from '../lib/format'
 import { navigate } from '../lib/route'
-import { sendTo, useOnline } from '../lib/send'
-import { AlreadyHere } from './AlreadyHere'
+import { AlreadyHere } from './parts/AlreadyHere'
+import { SyncNeedsChrome } from './parts/LinkedFolder'
+import { PickedList } from './parts/PickedList'
 import type { OpenSheet } from './types'
 
 export function FilesSheet({
@@ -36,11 +38,12 @@ export function FilesSheet({
   const [keep, setKeep] = useState(true)
   const online = useOnline()
   const { to, toggles, verb } = useSendTo()
-  const total = picked.reduce((n, p) => n + p.file.size, 0)
+  /** Files that aren't in a picked folder. */
   const loose = picked.filter((p) => !p.path.length).map((p) => p.file)
   const single = picked.length === 1 && loose.length === 1
+  /** Names of the picked folders. */
   const tops = new Set(picked.filter((p) => p.path.length).map((p) => p.path[0]))
-  // Where it goes only matters if something is being put somewhere new
+  // Files merged into an existing folder don't need a place
   const needsPlace =
     loose.length > 0 || [...tops].some((t) => !matches?.some((m) => m.name === t) || choices[t] === 'both')
 
@@ -56,7 +59,7 @@ export function FilesSheet({
 
   const choose = (m: Match, c: Choice) => {
     setChoices({ ...choices, [m.name]: c })
-    // A second copy belongs beside the first, not inside it
+    // A second copy goes beside the first, not inside it
     if (c === 'both' && pathOf(dest).some((p) => p.id === m.folder.id)) setDest(m.folder.parentId)
   }
 
@@ -101,20 +104,7 @@ export function FilesSheet({
         </button>
       }
     >
-      <ul className="picked">
-        {picked.slice(0, 5).map((p, i) => (
-          <li key={i}>
-            <span>{[...p.path, p.file.name].join(' / ')}</span>
-            <small>{formatSize(p.file.size)}</small>
-          </li>
-        ))}
-        {picked.length > 5 && (
-          <li>
-            <span>and {picked.length - 5} more</span>
-            <small>{formatSize(total)} in all</small>
-          </li>
-        )}
-      </ul>
+      <PickedList picked={picked} />
       {matches?.map((m) => (
         <AlreadyHere
           key={m.name}
@@ -141,9 +131,9 @@ export function FilesSheet({
         </label>
       )}
       {toggles}
-      {!handle && !canLink() && isBraveLaptop && tops.size > 0 && (
+      {tops.size > 0 && !canLink() && !isPhone && (
         <div className="block">
-          <BraveHelp />
+          <SyncNeedsChrome />
         </div>
       )}
       {handle && (

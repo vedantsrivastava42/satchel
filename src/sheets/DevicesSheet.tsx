@@ -1,15 +1,15 @@
-import type { Device } from '../types'
 import { useState } from 'react'
 import { RotateCw } from 'lucide-react'
-import { Sheet } from '../components/Sheet'
-import { showToast } from '../components/Toaster'
+import { Sheet } from '../components/ui/Sheet'
+import { showToast } from '../components/ui/Toaster'
 import { clearOutbox, forgetDevice, renameSelf } from '../data/devices'
 import { useSnap } from '../data/store'
 import { formatDate } from '../lib/format'
-import { Pairing } from './Pairing'
-import type { OpenSheet } from './types'
 import { retry } from '../transfer/connections'
 import { useNet } from '../transfer/status'
+import type { Device } from '../types'
+import { Pairing } from './parts/Pairing'
+import type { OpenSheet } from './types'
 
 export function DevicesSheet({ openSheet, code }: { openSheet: OpenSheet; code?: string }) {
   const { devices, self, outbox } = useSnap()

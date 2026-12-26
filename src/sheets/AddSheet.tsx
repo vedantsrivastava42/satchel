@@ -1,10 +1,10 @@
 import { useRef } from 'react'
 import { File as FileIcon, FolderPlus, FolderUp, Link2, NotebookPen } from 'lucide-react'
-import { Sheet } from '../components/Sheet'
-import { showToast } from '../components/Toaster'
+import { newNote } from '../actions/newNote'
+import { chooseFolder, fromInput } from '../actions/pick'
+import { Sheet } from '../components/ui/Sheet'
+import { showToast } from '../components/ui/Toaster'
 import { canLink, pickedFrom } from '../data/linkedFolders'
-import { newNote } from '../lib/newNote'
-import { chooseFolder, fromInput } from '../lib/pick'
 import type { OpenSheet } from './types'
 
 export function AddSheet({ parentId, openSheet }: { parentId: string | null; openSheet: OpenSheet }) {

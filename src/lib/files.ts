@@ -24,11 +24,11 @@ const EXT_MIME: Record<string, string> = {
 export const mimeFor = (name: string, given?: string) =>
   given || EXT_MIME[extOf(name)] || 'application/octet-stream'
 
-/** Types a browser can show by itself. Everything else goes to the device's own apps. */
+/** Types a browser can show by itself. */
 export const canPreview = (mime = '') =>
   mime === 'application/pdf' || mime === 'application/json' || /^(image|text|audio|video)\//.test(mime)
 
-/** Leftovers such as .DS_Store that nobody means to add. */
+/** System files such as .DS_Store. */
 export const isHidden = (name: string) => name.startsWith('.') || name === '__MACOSX'
 
 /** "report.pdf" becomes "report (2).pdf" if the name is taken. */

@@ -11,7 +11,7 @@ interface Schema extends DBSchema {
   kv: { key: string; value: unknown }
 }
 
-// public/sw.js reads `items` and `blobs` from this database to open files.
+// public/sw.js also reads `items` and `blobs`
 export const dbPromise = openDB<Schema>('satchel', 1, {
   upgrade(db) {
     db.createObjectStore('items', { keyPath: 'id' })
