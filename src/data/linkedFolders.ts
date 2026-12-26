@@ -64,11 +64,20 @@ export function checkSource(folderId: string, mayAsk: boolean): Promise<Check> {
     : run()
 }
 
-/** Check every linked folder the browser already lets us read. Returns how many files came in. */
-export async function checkAllSources(): Promise<number> {
+/** Linked folders the browser won't let us read until it has asked again. */
+export async function sourcesToAllow(): Promise<Source[]> {
+  const sources = [...getSnap().sources.values()]
+  const states = await Promise.all(
+    sources.map((s) => s.handle.queryPermission({ mode: 'read' }).catch(() => 'granted')),
+  )
+  return sources.filter((_, i) => states[i] !== 'granted')
+}
+
+/** Check every linked folder. Returns how many files came in. `mayAsk` as in `checkSource`. */
+export async function checkAllSources(mayAsk = false): Promise<number> {
   let count = 0
   for (const id of getSnap().sources.keys()) {
-    const result = await checkSource(id, false).catch(() => null)
+    const result = await checkSource(id, mayAsk).catch(() => null)
     if (result?.state === 'ok') count += result.added + result.updated
   }
   return count

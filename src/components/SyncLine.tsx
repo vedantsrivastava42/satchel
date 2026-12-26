@@ -6,6 +6,7 @@ import { formatDate } from '../lib/format'
 import { reportCheck } from '../lib/reportCheck'
 import type { OpenSheet } from '../sheets/types'
 import type { Item } from '../types'
+import { NeedsPermission } from './FolderPermission'
 
 /** Shown when this folder, or one it sits in, is linked or syncing. Opening it checks for new files. */
 export function SyncLine({ folder, openSheet }: { folder: Item; openSheet: OpenSheet }) {
@@ -35,7 +36,7 @@ export function SyncLine({ folder, openSheet }: { folder: Item; openSheet: OpenS
       <p>
         {source &&
           (check?.state === 'ask' ? (
-            <>Satchel needs permission to read “{source.name}” again.</>
+            <NeedsPermission names={[source.name]} />
           ) : check?.state === 'missing' ? (
             <>“{source.name}” was moved or deleted on this device.</>
           ) : (

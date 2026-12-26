@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import { FolderSync, RefreshCw } from 'lucide-react'
+import { BraveHelp } from '../components/BraveHelp'
 import { Sheet } from '../components/Sheet'
 import { patchItem } from '../data/items'
 import { canLink, checkSource, linkFolder, unlinkFolder } from '../data/linkedFolders'
 import { useSnap } from '../data/store'
+import { isBraveLaptop } from '../lib/device'
 import { chooseFolder } from '../lib/pick'
 import { reportCheck } from '../lib/reportCheck'
 import type { OpenSheet } from './types'
@@ -35,7 +37,9 @@ export function SyncSheet({ item, openSheet }: { item: Item; openSheet: OpenShee
     <Sheet title={`Sync ${item.name}`} onClose={() => openSheet(null)}>
       <fieldset className="block">
         <legend>Folder on this device</legend>
-        {!canLink() ? (
+        {!canLink() && isBraveLaptop ? (
+          <BraveHelp />
+        ) : !canLink() ? (
           <p>
             Linking a folder works in Chrome or Edge on a laptop. Set it up there and new files can still sync
             to this device.

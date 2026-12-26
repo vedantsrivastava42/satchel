@@ -8,6 +8,7 @@ import { SyncLine } from '../components/SyncLine'
 import { patchItem } from '../data/items'
 import { canLink } from '../data/linkedFolders'
 import { descendants, pathOf, useSnap } from '../data/store'
+import { isBraveLaptop } from '../lib/device'
 import type { OpenSheet } from '../sheets/types'
 import type { Item } from '../types'
 
@@ -36,7 +37,7 @@ export function FolderView({ folder, openSheet }: { folder: Item; openSheet: Ope
             <Send size={17} />
             Send
           </button>
-          {(canLink() || snap.devices.length > 0) && (
+          {(canLink() || isBraveLaptop || snap.devices.length > 0) && (
             <button onClick={() => openSheet({ type: 'sync', id: folder.id })}>
               <FolderSync size={17} />
               Sync

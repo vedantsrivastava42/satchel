@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { BraveHelp } from '../components/BraveHelp'
 import { FolderSelect } from '../components/FolderSelect'
 import { Sheet } from '../components/Sheet'
 import { showToast } from '../components/Toaster'
@@ -6,10 +7,10 @@ import { useSendTo } from '../hooks/useSendTo'
 import { addFolders } from '../data/addFolders'
 import { nameOf } from '../data/devices'
 import { type Picked, addFiles, patchItem } from '../data/items'
-import { linkFolder } from '../data/linkedFolders'
+import { canLink, linkFolder } from '../data/linkedFolders'
 import { type Choice, type Match, findMatches } from '../data/matches'
 import { pathOf } from '../data/store'
-import { thisDevice } from '../lib/device'
+import { isBraveLaptop, thisDevice } from '../lib/device'
 import { formatSize, plural } from '../lib/format'
 import { navigate } from '../lib/route'
 import { sendTo, useOnline } from '../lib/send'
@@ -140,6 +141,11 @@ export function FilesSheet({
         </label>
       )}
       {toggles}
+      {!handle && !canLink() && isBraveLaptop && tops.size > 0 && (
+        <div className="block">
+          <BraveHelp />
+        </div>
+      )}
       {handle && (
         <label className="toggle tall">
           <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />

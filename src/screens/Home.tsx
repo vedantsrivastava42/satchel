@@ -1,4 +1,5 @@
 import { Plus } from 'lucide-react'
+import { FolderPermission } from '../components/FolderPermission'
 import { InstallHint } from '../components/InstallHint'
 import { Shelf } from '../components/Shelf'
 import { SortSelect, useSort } from '../components/SortSelect'
@@ -30,6 +31,7 @@ export function Home({ openSheet }: { openSheet: OpenSheet }) {
           </button>
         )}
       </header>
+      <FolderPermission />
       {items.size ? (
         <div className="shelves">
           {folders.map((f) => (
