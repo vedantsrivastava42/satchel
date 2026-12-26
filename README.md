@@ -50,3 +50,7 @@ vercel.json     security headers
 Greys are for the interface. Colour only ever says which collection something belongs to.
 
 Run `npm run format` before committing. Pushing to `main` deploys.
+
+## License
+
+[MIT](LICENSE) © 2026 Vedant Srivastava
